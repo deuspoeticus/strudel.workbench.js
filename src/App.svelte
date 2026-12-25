@@ -1,0 +1,120 @@
+<script>
+  import CodeEditor from './lib/CodeEditor.svelte';
+  import SplitPane from './lib/SplitPane.svelte';
+  import VisualPanel from './lib/VisualPanel.svelte';
+  import { starterCode } from './lib/starter-code.js';
+
+  let editor = $state.raw(null);
+  let playback = $state.raw({ started: false, pending: false, isDirty: false });
+  let error = $state('');
+
+  let status = $derived.by(() => {
+    if (playback.pending) return 'Loading';
+    if (!playback.started) return 'Stopped';
+    return playback.isDirty ? 'Playing, with edits not applied yet' : 'Playing';
+  });
+</script>
+
+<div class="app">
+  <header>
+    <h1>Strudel workbench</h1>
+    <button
+      onclick={() => editor.play()}
+      disabled={!editor || playback.pending}
+      title="Ctrl+Enter in the editor"
+    >
+      {playback.started ? 'Update' : 'Play'}
+    </button>
+    <button
+      onclick={() => editor.stop()}
+      disabled={!playback.started}
+      title="Ctrl+. in the editor"
+    >
+      Stop
+    </button>
+    <span role="status">{status}</span>
+    <nav aria-label="Test pages">
+      <a href="./live-drag-test/index.html">Live drag test</a>
+      <a href="./lfo-lens/index.html">LFO lens</a>
+      <a href="https://github.com/deuspoeticus/strudel.workbench.js">Source</a>
+    </nav>
+  </header>
+
+  <main>
+    <SplitPane>
+      {#snippet left()}
+        <CodeEditor
+          initialCode={starterCode}
+          onReady={(created) => (editor = created)}
+          onState={(state) => (playback = state)}
+          onError={(message) => (error = message)}
+        />
+      {/snippet}
+      {#snippet right()}
+        <VisualPanel />
+      {/snippet}
+    </SplitPane>
+  </main>
+
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {/if}
+</div>
+
+<style>
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  h1 {
+    margin: 0 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  button {
+    min-width: 72px;
+    padding: 4px 12px;
+    font: inherit;
+  }
+
+  [role='status'] {
+    color: var(--ui-muted);
+  }
+
+  nav {
+    display: flex;
+    gap: 16px;
+    margin-left: auto;
+  }
+
+  a {
+    color: var(--ui-muted);
+  }
+
+  main {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .error {
+    margin: 0;
+    max-height: 30%;
+    overflow: auto;
+    padding: 8px 12px;
+    border-top: 1px solid var(--ui-line);
+    color: var(--ui-error);
+    white-space: pre-wrap;
+  }
+</style>

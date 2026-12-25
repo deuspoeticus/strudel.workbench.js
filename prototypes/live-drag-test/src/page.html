@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live drag test</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f7f7f4, #17191c); --panel: light-dark(#fff, #202327);
+  --ink: light-dark(#1d2023, #e8e8e4); --soft: light-dark(#5b6066, #a2a8ae); --line: light-dark(#dcdcd6, #343940);
+  --accent: light-dark(#0b6b5d, #5fc9b6); --bad: light-dark(#b3261e, #ff9a8f); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+header, .stats { grid-column: 1 / -1; }
+h1 { font-size: 22px; margin: 0 0 2px; } p { margin: 0; color: var(--soft); }
+section, aside > fieldset { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0; }
+aside { display: grid; gap: 16px; align-content: start; }
+legend { font-weight: 600; padding: 0 6px; }
+label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+label small { display: block; color: var(--soft); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+button, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; min-height: 36px; max-width: 100%; }
+button:enabled:hover { border-color: var(--accent); } button:disabled { opacity: .45; }
+#run { background: var(--accent); color: var(--panel); border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#editor { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.cm-editor { font-size: 14px; background: #fff; color: #1d2023; min-height: 130px; color-scheme: light; }
+.drag { margin: 18px 0 6px; } .drag div { display: flex; justify-content: space-between; font-family: ui-monospace, monospace; }
+#value { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+#state { min-height: 3em; margin: 8px 0; } #state.bad { color: var(--bad); }
+#scope { width: 100%; height: 90px; color: var(--accent); display: block; }
+.stats dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.stats dt { color: var(--soft); font-size: 13px; } .stats dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Live drag test</h1>
+    <p>Click any number in the code, then drag the slider while the pattern plays.</p>
+  </header>
+  <section>
+    <div class="row">
+      <button id="run" disabled>Run</button>
+      <button id="stop">Stop</button>
+      <select id="example" aria-label="Example pattern"></select>
+    </div>
+    <div id="editor"></div>
+    <div class="drag">
+      <div><span id="target"></span><span id="value"></span></div>
+      <input id="slider" type="range" min="0" max="1" step="any" aria-label="Value of the chosen number">
+    </div>
+    <div class="row"><button id="sweep" disabled>Drag it for me (6 s)</button></div>
+    <p id="state" role="status">Loading…</p>
+    <canvas id="scope" aria-hidden="true"></canvas>
+  </section>
+  <aside>
+    <fieldset>
+      <legend>When to run again</legend>
+      <label><input type="radio" name="when" value="release"><span>On release</span></label>
+      <label><input type="radio" name="when" value="limited" checked><span>During the drag, at most every <b id="interval-text">100 ms</b></span></label>
+      <input id="interval" type="range" min="25" max="1000" step="25" value="100" aria-label="Shortest time between runs">
+      <label><input type="radio" name="when" value="every"><span>On every movement</span></label>
+      <label><input type="checkbox" id="shared" checked><span>Reverb size and delay time: always wait for release<small>Untick to hear why</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>If there are unfinished edits</legend>
+      <label><input type="radio" name="unfinished" value="patch" checked><span>Play only the dragged number<small>Other edits stay silent until you press Run</small></span></label>
+      <label><input type="radio" name="unfinished" value="all"><span>Run the whole editor</span></label>
+      <label><input type="radio" name="unfinished" value="wait"><span>Wait for Run</span></label>
+    </fieldset>
+    <fieldset>
+      <legend>Long notes</legend>
+      <label><input type="checkbox" id="held"><span>Also change notes already sounding<small>Experiment. Works for lpf with an LFO only</small></span></label>
+    </fieldset>
+  </aside>
+  <section class="stats">
+    <dl>
+      <div><dt>Runs caused by dragging</dt><dd id="s-runs">0</dd></div>
+      <div><dt>Typical time per run</dt><dd id="s-eval">–</dd></div>
+      <div><dt>First new note after drag starts</dt><dd id="s-delay">–</dd></div>
+      <div><dt>Late or skipped notes</dt><dd id="s-late">0</dd></div>
+      <div><dt>Sounding notes changed</dt><dd id="s-held">0</dd></div>
+    </dl>
+  </section>
+</main>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

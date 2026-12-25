@@ -1,0 +1,28 @@
+/* Placeholder look. The name and visual style are still open. */
+:root {
+  --ui-bg: #1b1b1b;
+  --ui-panel: #222;
+  --ui-line: #444;
+  --ui-text: #ddd;
+  --ui-muted: #9a9a9a;
+  --ui-error: #ff9d9d;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: 14px/1.4 system-ui, sans-serif;
+}

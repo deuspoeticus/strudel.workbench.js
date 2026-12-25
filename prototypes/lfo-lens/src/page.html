@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Filter LFO lens</title>
+<meta name="claude:search" content="An interactive prototype that draws the filter LFO in a line of Strudel live-coding music code as a wave. Dragging handles for cutoff, depth, speed, skew and offset rewrites the numbers in the code, and editing the code redraws the wave. A code editor sits above a large canvas graph in grey, black and orange. No sound. Also called a filter modulation editor or LFO visualiser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap">
+<style>
+:root{color-scheme:light dark;--font:Geist,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;
+--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#0b0b0c,#f1f2f3);--dim:light-dark(#5a5d63,#9b9fa6);--line:light-dark(#d0d2d6,#2b2d31);
+--field:light-dark(#fbfbfc,#1d1f22);--accent:light-dark(#ff4f00,#ff6a26);--wash:light-dark(#ff4f0026,#ff6a2633);--string:light-dark(#8a3a10,#ffb48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 28px}
+header,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+h1{font-size:22px;font-weight:500;line-height:1.1;margin:0;flex:1 1 180px}
+#code{background:var(--field);border-radius:6px;margin:14px 0 18px;overflow:hidden}
+.cm-editor{font-size:16px}.cm-editor.cm-focused{outline:2px solid var(--ink)}
+.cm-editor .cm-scroller{font-family:var(--mono);line-height:1.7}.cm-editor .cm-content{padding:14px 6px;caret-color:var(--ink)}
+.cm-editor .cm-cursor{border-left:2px solid var(--ink)}
+.cm-live{background:var(--wash);border-radius:3px;box-shadow:0 0 0 2px var(--wash)}.cm-fixed{border-bottom:2px dotted var(--dim)}
+.read{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px}
+#range{font-size:clamp(28px,4.4vw,44px);font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+#speed{color:var(--dim)}
+.stage{position:relative;margin:10px 0 6px}
+canvas{display:block;width:100%;height:clamp(330px,52vh,520px);border-radius:6px}
+canvas:focus-visible{outline:2px solid var(--ink);outline-offset:2px}canvas.off{visibility:hidden}
+#stop{position:absolute;inset:0;margin:auto;height:max-content;max-width:52ch;text-align:center;font-size:18px;padding:0 16px;overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#shapes{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px}#shapes button{display:flex;align-items:center;gap:8px;padding:0 12px}
+#shapes [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.bar label,header label{display:flex;align-items:center;gap:8px;min-height:44px}
+input{width:20px;height:20px;accent-color:var(--ink)}
+#notes{min-height:1.5em;margin:12px 0 0;max-width:75ch}
+footer{color:var(--dim);font-size:14px;margin-top:10px;max-width:80ch}
+</style></head><body>
+<main>
+<header><h1>Filter LFO lens</h1>
+<label>Example <select id="example"></select></label>
+<button id="undo">Undo</button><button id="redo">Redo</button></header>
+<div id="code"></div>
+<div class="read"><div id="range"></div><div id="speed"></div></div>
+<div class="stage"><canvas id="wave" tabindex="0" role="application"></canvas><p id="stop" hidden></p></div>
+<div class="bar"><div id="shapes" role="group" aria-label="Wave shape"></div>
+<label><input type="checkbox" id="log"> Space by pitch</label></div>
+<p id="notes" role="status"></p>
+<footer>Drag an orange handle, or edit the code. Hold Shift on Speed for in-between values, and press Escape to cancel a drag. The wave follows Strudel 1.4.0. This prototype makes no sound.</footer>
+</main>
+<!-- Built by build.mjs from src/. Edit the files there. AGPL-3.0-or-later. -->
+<script>/*BUNDLE*/</script>
+</body></html>

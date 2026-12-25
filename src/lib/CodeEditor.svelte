@@ -1,0 +1,26 @@
+<script>
+  import { onMount } from 'svelte';
+  import { createWorkbenchEditor } from './strudel.js';
+
+  let { initialCode, onReady, onState, onError } = $props();
+  let root;
+
+  onMount(() => {
+    const editor = createWorkbenchEditor({ root, initialCode, onState, onError });
+    onReady(editor);
+    return () => editor.destroy();
+  });
+</script>
+
+<div class="editor" bind:this={root}></div>
+
+<style>
+  .editor {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .editor :global(.cm-editor) {
+    height: 100%;
+  }
+</style>
