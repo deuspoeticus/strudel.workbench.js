@@ -12,6 +12,11 @@ Every tile follows the cursor. Pin one to keep it on its sound while you work on
 another, so two filters can be side by side. The function and value under the
 cursor are marked in the code, and pinned sounds have a bar beside their lines.
 
+Controls that work together are outlined as a group. With the cursor on `lpf`,
+that is also `lpq`, `lpdepth` and the rest of that filter, wherever they are in
+the chain. Two controls are a group when Strudel's sound engine feeds them into
+the same part, such as one filter or one envelope, on the same sound.
+
 ## Run it
 
 You need Node 22.12 or newer.
@@ -74,7 +79,8 @@ network connection).
 - `src/code/`: finds and changes values in the code ([README](src/code/README.md))
 - `src/lens/`: the filter LFO lens. `lfo-model.js` is Strudel's LFO as maths,
   `lfo-lens.js` draws it, `filter-lfo.js` links it to the code
-- `src/focus/`: pins, which move along with edits, and the marks in the code
+- `src/focus/`: pins, which move along with edits, the marks in the code, and
+  `groups.js`, the list of which controls work together
 - `src/playback/`: decides when a drag runs the code again, and which code
 - `src/lib/strudel.js`: all contact with Strudel, in plain JavaScript
 - `src/lib/focus.svelte.js`: the shared focus that every tile reads
@@ -103,6 +109,9 @@ These are guesses, easy to change:
 - F6 and single letters for tiles, chosen to stay clear of Strudel's own keys
 - a new tile follows the cursor, and tiles are stacked and scroll
 - a pin whose sound is deleted waits, and comes back with undo
+- a group shows only at the cursor, and a control that is alone has no outline
+- groups don't follow a sound through a variable, or a change to all tracks such
+  as `all(x => x.lpq(5))`
 - code, tiles and split position are not saved between visits
 
 ## Tests
@@ -112,7 +121,7 @@ npm test
 CHROME=/path/to/chrome npm run test:browser
 ```
 
-The second one opens the built app in Chromium. It checks tiles, pins and keys,
+The second one opens the built app in Chromium. It checks tiles, pins, groups and keys,
 then plays and checks the notes Strudel starts while the wave is dragged. `prototypes/lfo-lens` has another one, which
 compares `lfo-model.js` with Strudel's real LFO.
 

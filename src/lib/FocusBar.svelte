@@ -7,11 +7,13 @@
     if (!at) return [];
     return [focus.trackTitle((at.fn ?? at.track).from), at.fn?.name, at.value?.text].filter(Boolean);
   });
+  const group = $derived(focus.group && `${focus.group.titles.join(' + ')}, ${focus.group.calls.length} controls`);
 </script>
 
 <div class="bar">
   <span class="label">Cursor</span>
   <span class="path">{parts.length ? parts.join(' › ') : 'not on a sound'}</span>
+  {#if group}<span class="group" title="These controls work together. They are outlined in the code.">{group}</span>{/if}
   <button onclick={onadd} title="N, when the keyboard is in a tile">Add tile</button>
 </div>
 
@@ -35,6 +37,15 @@
 
   .path {
     flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group {
+    padding: 0 6px;
+    border-radius: 2px;
+    outline: 1px solid var(--ui-accent); /* the same as in the code */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

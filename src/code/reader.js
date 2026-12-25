@@ -32,14 +32,7 @@ export function readAt(state, pos = state.selection.main.head) {
   const tree = fullTree(state);
   if (!tree) return null;
 
-  let call = findCall(state, tree, pos);
-  if (!call && /^\s?$/.test(state.sliceDoc(pos, pos + 1))) {
-    // `lpf(400, |`: the cursor sits in the blank space after an unclosed call.
-    const back = pos - /\s*$/.exec(state.sliceDoc(0, pos))[0].length;
-    const before = back < pos ? findCall(state, tree, back) : null;
-    if (before && !before.closed && back >= before.argsFrom) call = before;
-  }
-
+  const call = callsAround(state, tree, pos)[0]?.call;
   const track = findTrack(state, tree, pos) ?? (call && findTrack(state, tree, call.fn.from));
   if (!call) return track ? { track, fn: null, args: [], value: null, to: null } : null;
 
@@ -72,6 +65,57 @@ export function readChains(state, pos = state.selection.main.head) {
   return [...found.values()]
     .sort((a, b) => a.to - a.from - (b.to - b.from))
     .map((node) => ({ from: node.from, to: node.to, calls: chainCalls(state, node) }));
+}
+
+/**
+ * Finds the calls that shape the same sound as the one at the cursor.
+ *
+ * It starts from the innermost call around the cursor that `accept` returns
+ * true for, so in `lpf(sine.range(1|00, 900))` that can be `lpf`. The answer is
+ * `{ at, calls }`: that call, and all accepted calls that work on its sound,
+ * itself included, from first to last. Null if there is nothing to start from.
+ *
+ * Calls work on the same sound when they are in one chain, however far apart.
+ * A call after brackets works on the sounds inside them, so in
+ * `stack(a.lpf(1), b.lpf(2)).lpq(3)` the `lpq` goes with both, but the two `lpf`
+ * don't go together. Inside a callback, `x => x.lpq(3)` goes with the calls
+ * before it, because `x` is the sound so far.
+ *
+ * `accept` gets `{ fn, args, before }`. `before` holds the names of the calls
+ * earlier in the chain, nearest first. The answer holds the same objects, with
+ * `to` for where each call ends.
+ */
+export function readSameSound(state, accept, pos = state.selection.main.head) {
+  const tree = fullTree(state);
+  if (!tree) return null;
+  const describe = (node, call = describeCall(state, node)) =>
+    call && { fn: call.fn, args: readArgs(state, call.argList).map((arg) => arg.value), before: namesBefore(state, node), to: call.argsTo };
+
+  let at = null;
+  let start = null;
+  for (const { node, call } of callsAround(state, tree, pos)) {
+    const found = describe(node, call);
+    if (!accept(found)) continue;
+    [at, start] = [found, node];
+    break;
+  }
+  if (!at) return null;
+
+  const path = pathOf(state, start);
+  const outermost = path.at(-1).chain;
+  const calls = [];
+  tree.iterate({
+    from: outermost.from,
+    to: outermost.to,
+    enter({ node }) {
+      if (node.name !== 'CallExpression') return;
+      const call = describe(node);
+      if (!call) return;
+      if (call.fn.from === at.fn.from) calls.push(at);
+      else if (accept(call) && onSameSound(state, path, pathOf(state, node))) calls.push(call);
+    },
+  });
+  return { at, calls: calls.sort((a, b) => a.fn.from - b.fn.from) };
 }
 
 /** Every call to one of these functions, anywhere in the code, from top to bottom. */
@@ -150,18 +194,92 @@ function* ancestors(tree, pos) {
   }
 }
 
-/** The innermost call whose name or brackets contain `pos`. */
-function findCall(state, tree, pos) {
-  let best = null;
+/** The calls whose name or brackets contain `pos`, innermost first, as `{ node, call }`. */
+function callsAround(state, tree, pos) {
+  const calls = callsTouching(state, tree, pos);
+  if (calls.length || !/^\s?$/.test(state.sliceDoc(pos, pos + 1))) return calls;
+  // `lpf(400, |`: the cursor sits in the blank space after an unclosed call.
+  const back = pos - /\s*$/.exec(state.sliceDoc(0, pos))[0].length;
+  const before = back < pos ? callsTouching(state, tree, back) : [];
+  return before.length && !before[0].call.closed && back >= before[0].call.argsFrom ? before : [];
+}
+
+function callsTouching(state, tree, pos) {
+  const found = new Map();
   for (const node of ancestors(tree, pos)) {
     if (node.name !== 'CallExpression') continue;
     const call = describeCall(state, node);
     // In `s("bd").lpf(400)` the lpf call also spans `s("bd")`. Measuring from
     // the function's name keeps chained calls apart.
     if (!call || pos < call.fn.from || pos > call.argsTo) continue;
-    if (!best || call.fn.from > best.fn.from) best = call;
+    found.set(call.fn.from, { node, call });
   }
-  return best;
+  return [...found.values()].sort((a, b) => b.call.fn.from - a.call.fn.from);
+}
+
+function namesBefore(state, node) {
+  const names = [];
+  for (let link = node.firstChild; link; link = link.firstChild) {
+    if (link.name === 'CallExpression') names.push(describeCall(state, link)?.fn.name ?? '');
+    else if (link.name !== 'MemberExpression') break;
+  }
+  return names;
+}
+
+/**
+ * The way from a call out to the code around it. One step for each chain, as
+ * `{ chain, link, binds }`: the whole chain, the call in it that we are in, and
+ * the names of callback parameters between this chain and the next one out.
+ */
+function pathOf(state, node) {
+  const path = [];
+  let link = node;
+  while (link) {
+    let chain = link;
+    while (['CallExpression', 'MemberExpression'].includes(chain.parent?.name) && chain.parent.firstChild.from === chain.from && chain.parent.firstChild.to === chain.to) {
+      chain = chain.parent;
+    }
+    const step = { chain, link, binds: new Set() };
+    path.push(step);
+    link = null;
+    for (let up = chain.parent; up && !link; up = up.parent) {
+      if (up.name === 'CallExpression') link = up;
+      for (const param of up.getChild('ParamList')?.getChildren('VariableDefinition') ?? []) {
+        step.binds.add(state.sliceDoc(param.from, param.to));
+      }
+    }
+  }
+  return path;
+}
+
+function onSameSound(state, pathA, pathB) {
+  for (const [a, stepA] of pathA.entries()) {
+    const b = pathB.findIndex(({ chain }) => chain.from === stepA.chain.from && chain.to === stepA.chain.to);
+    if (b < 0) continue;
+    // Both are in this chain. The later one has to get the sound of the earlier one.
+    const order = stepA.link.to - pathB[b].link.to;
+    if (order === 0) return false; // side by side in the same brackets
+    return order > 0 ? getsSound(state, pathA, a) : getsSound(state, pathB, b);
+  }
+  return false;
+}
+
+/** Does the call at the start of `path` work on the sound that step `end` is given? */
+function getsSound(state, path, end) {
+  let at = 0;
+  while (at < end) {
+    // Up to here in its own chain, is the sound made from a callback's parameter?
+    const { from, to } = path[at].link.firstChild;
+    const used = new Set();
+    path[at].chain.cursor().iterate((node) => {
+      if (node.from >= to) return false;
+      if (node.name === 'VariableName' && node.from >= from) used.add(state.sliceDoc(node.from, node.to));
+    });
+    while (at < end && ![...path[at].binds].some((name) => used.has(name))) at++;
+    if (at === end) return false;
+    at++;
+  }
+  return true;
 }
 
 function describeCall(state, node) {
