@@ -1,5 +1,5 @@
 // Uses only Strudel's built-in synths, so it plays without loading samples.
-// The bass has the filter LFO that the first lens (milestone 2) will edit.
+// The bass has the filter LFO that the filter lens edits.
 export const starterCode = `setcpm(30)
 
 $: note("<c2 c2 eb2 bb1>*8")
@@ -17,3 +17,6 @@ $: note("<[c4,eb4,g4] [bb3,d4,g4]>/2")
   .release(.4)
   .gain(.3)
 `;
+
+/** On `lpf`, so the lens has something to show straight away. */
+export const starterCursor = starterCode.indexOf('lpf');

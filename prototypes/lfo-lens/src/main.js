@@ -6,9 +6,9 @@ import { history, historyKeymap, defaultKeymap, undo, redo, undoDepth, redoDepth
 import { javascript } from '@codemirror/lang-javascript';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
-import { SHAPES, resolveLfo, levels, usesSkew } from './lfo-model.js';
+import { SHAPES, resolveLfo, levels, usesSkew } from '../../../src/lens/lfo-model.js';
 import { readFilterLfo, valuesOf } from './code-reader.js';
-import { createLfoLens, formatHz } from './lfo-lens.js';
+import { createLfoLens, formatHz } from '../../../src/lens/lfo-lens.js';
 import { createDragWriter } from './drag-writer.js';
 
 const $ = (id) => document.getElementById(id);

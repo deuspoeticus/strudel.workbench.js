@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { resolveLfo, cutoffAtCycle, waveAt } from '../src/lfo-model.js';
+import { resolveLfo, cutoffAtCycle, waveAt } from '../../../src/lens/lfo-model.js';
 
 const { outputFiles } = await build({ entryPoints: ['test/strudel-entry.js'], bundle: true, format: 'iife', globalName: 'SD', write: false, define: { 'import.meta.url': '"http://localhost/"' }, logLevel: 'error' });
 const server = createServer((q, s) => {

@@ -2,18 +2,34 @@
   import CodeEditor from './lib/CodeEditor.svelte';
   import SplitPane from './lib/SplitPane.svelte';
   import VisualPanel from './lib/VisualPanel.svelte';
-  import { starterCode } from './lib/starter-code.js';
+  import { starterCode, starterCursor } from './lib/starter-code.js';
 
   let editor = $state.raw(null);
   let playback = $state.raw({ started: false, pending: false, isDirty: false });
   let error = $state('');
+  let revision = $state(0); // goes up when the code or the cursor changes
 
   let status = $derived.by(() => {
     if (playback.pending) return 'Loading';
     if (!playback.started) return 'Stopped';
     return playback.isDirty ? 'Playing, with edits not applied yet' : 'Playing';
   });
+
+  /** The editor handles its own keys. These make the same ones work on a lens or a button. */
+  function onkeydown(event) {
+    if (!editor || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (editor.view.dom.contains(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === 'enter') editor.play();
+    else if (key === '.') editor.stop();
+    else if (key === 'y' || (key === 'z' && event.shiftKey)) editor.redo();
+    else if (key === 'z') editor.undo();
+    else return;
+    event.preventDefault();
+  }
 </script>
+
+<svelte:window {onkeydown} />
 
 <div class="app">
   <header>
@@ -21,14 +37,14 @@
     <button
       onclick={() => editor.play()}
       disabled={!editor || playback.pending}
-      title="Ctrl+Enter in the editor"
+      title="Ctrl+Enter"
     >
       {playback.started ? 'Update' : 'Play'}
     </button>
     <button
       onclick={() => editor.stop()}
       disabled={!playback.started}
-      title="Ctrl+. in the editor"
+      title="Ctrl+."
     >
       Stop
     </button>
@@ -45,13 +61,15 @@
       {#snippet left()}
         <CodeEditor
           initialCode={starterCode}
+          initialCursor={starterCursor}
+          onEdit={() => revision++}
           onReady={(created) => (editor = created)}
           onState={(state) => (playback = state)}
           onError={(message) => (error = message)}
         />
       {/snippet}
       {#snippet right()}
-        <VisualPanel />
+        <VisualPanel {editor} {revision} />
       {/snippet}
     </SplitPane>
   </main>

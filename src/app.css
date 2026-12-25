@@ -6,6 +6,8 @@
   --ui-text: #ddd;
   --ui-muted: #9a9a9a;
   --ui-error: #ff9d9d;
+  --ui-accent: #ff6a26;
+  --ui-wash: #ff6a2633;
   color-scheme: dark;
 }
 

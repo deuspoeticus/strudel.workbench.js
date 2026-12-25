@@ -66,7 +66,7 @@ Not tested: Firefox, Safari, real speakers or sound cards, samples, and other pe
 
 ## For the app
 
-- `src/rerun-rule.js` (timing, no overlap) and `src/playing-code.js` (unfinished edits) do not depend on the page and can move into the app. `code-reader-writer` can replace `src/numbers.js`; its changes must also be passed to `playing-code.js`.
+- The app follows rules 1 to 3 in `src/playback`, which grew from `src/rerun-rule.js` and `src/playing-code.js` here.
 - `src/held-notes.js` is the experiment. It wraps `AudioWorkletNode` and relies on Strudel internals, so it can break on an upgrade. It covers `lpf` with an LFO only.
 - `@strudel/web` 1.4.0 closes its own audio context at startup and stays silent. Pass `audioContext: new AudioContext()` to `initStrudel`, as `src/main.js` does.
 - Code that calls `samples('github:…')` downloads its sample list again on every run. That is from reading the source, not measured, and is another reason to limit runs.
