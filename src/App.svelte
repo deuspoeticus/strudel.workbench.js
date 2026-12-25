@@ -10,6 +10,7 @@
 
   let editor = $state.raw(null);
   let playback = $state.raw({ started: false, pending: false, isDirty: false });
+  let score = $state.raw(null); // the notes of the last run
   let error = $state('');
 
   let status = $derived.by(() => {
@@ -73,11 +74,12 @@
           onEdit={(state) => (focus.code = state)}
           onReady={(created) => (editor = created)}
           onState={(state) => (playback = state)}
+          onScore={(created) => (score = created)}
           onError={(message) => (error = message)}
         />
       {/snippet}
       {#snippet right()}
-        <VisualPanel {editor} {focus} />
+        <VisualPanel {editor} {focus} {score} {playback} />
       {/snippet}
     </SplitPane>
   </main>

@@ -8,11 +8,25 @@
 import { ChangeSet } from '@codemirror/state';
 import { createPlayingCode } from './playing-code.js';
 
+/** Follows the places of one run's code while the editor changes. */
+function createTrail(edits) {
+  return {
+    changed: (changes) => (edits = edits.compose(changes)),
+    /** Where a piece of that code is in the editor now, as `[from, to]`, or null if it was deleted. */
+    locate(from, to) {
+      const start = edits.mapPos(from, 1);
+      const end = edits.mapPos(to, -1);
+      return start < end ? [start, end] : null;
+    },
+  };
+}
+
 /**
  * @param {object} options
  * @param {() => import('@codemirror/state').Text} options.getDoc the code in the editor
- * @param {(code: string, whole: boolean) => Promise<boolean>} options.evaluate
+ * @param {(code: string, whole: boolean, silent: boolean) => Promise<boolean>} options.evaluate
  *   runs the code and says if that worked. `whole` is false for a live change.
+ *   `silent` is true for a run that must not start the player.
  * @param {() => boolean} options.isPlaying
  * @param {number} [options.interval] ms between two runs
  */
@@ -20,25 +34,30 @@ export function createLiveRunner({ getDoc, evaluate, isPlaying, interval = 100 }
   const code = createPlayingCode(getDoc());
   let wantWhole = false;
   let wantLive = false;
+  let wantSilent = false;
   let busy = false;
   let heard = null; // the code of the last run that worked
-  let sinceRun = ChangeSet.empty(getDoc().length); // from the code of the newest run to the editor
+  let newest = createTrail(ChangeSet.empty(getDoc().length)); // of the newest run, which may still be busy or fail
+  let working = newest; // of the last run that worked
   let timer;
   let lastRun = -Infinity;
 
-  async function runOnce(whole) {
+  async function runOnce(whole, silent) {
     const doc = whole ? getDoc() : code.doc;
     if (!whole && heard?.eq(doc)) return;
     if (whole) code.runStarted(doc);
-    sinceRun = whole ? ChangeSet.empty(doc.length) : code.edits;
+    newest = createTrail(whole ? ChangeSet.empty(doc.length) : code.edits);
     lastRun = performance.now();
     let ok = false;
     try {
-      ok = await evaluate(doc.toString(), whole);
+      ok = await evaluate(doc.toString(), whole, silent);
     } finally {
       if (whole) code.runEnded(ok);
     }
-    if (ok) heard = doc;
+    if (ok) {
+      heard = doc;
+      working = newest;
+    }
     // A drag that went on while the whole editor was starting up.
     if (ok && whole && !code.doc.eq(doc)) book();
   }
@@ -47,10 +66,11 @@ export function createLiveRunner({ getDoc, evaluate, isPlaying, interval = 100 }
     if (busy) return; // the loop below picks up what is wanted
     busy = true;
     try {
-      while (wantWhole || wantLive) {
-        const whole = wantWhole;
-        wantWhole = wantLive = false;
-        if (whole || isPlaying()) await runOnce(whole);
+      while (wantWhole || wantLive || wantSilent) {
+        const silent = wantSilent && !wantWhole;
+        const whole = wantWhole || wantSilent;
+        wantWhole = wantLive = wantSilent = false;
+        if (whole || isPlaying()) await runOnce(whole, silent);
       }
     } finally {
       busy = false;
@@ -75,13 +95,19 @@ export function createLiveRunner({ getDoc, evaluate, isPlaying, interval = 100 }
       wantWhole = true;
       return work();
     },
+    /** Runs everything without a sound, to have something to show before the first Play. */
+    prepare() {
+      wantSilent = true;
+      return work();
+    },
     /**
      * Call for every change to the editor, in order. `kind` is 'typed' (wait
      * for the next run), 'live' (let me hear it now) or 'heard' (it plays
      * already, so only remember it).
      */
     changed(changes, kind) {
-      sinceRun = sinceRun.compose(changes);
+      newest.changed(changes);
+      if (working !== newest) working.changed(changes);
       if (kind === 'typed') code.typed(changes);
       else if (code.live(changes) && kind === 'live' && isPlaying()) book();
     },
@@ -90,13 +116,11 @@ export function createLiveRunner({ getDoc, evaluate, isPlaying, interval = 100 }
       return !code.doc.eq(getDoc());
     },
     /**
-     * Where a piece of the newest run's code is in the editor now, as
-     * `[from, to]`, or null if it was deleted.
+     * The places of the newest run's code. It has `locate(from, to)`, which stays
+     * right for as long as that run is the newest or the last one that worked.
      */
-    locate(from, to) {
-      const start = sinceRun.mapPos(from, 1);
-      const end = sinceRun.mapPos(to, -1);
-      return start < end ? [start, end] : null;
+    get trail() {
+      return newest;
     },
     destroy: () => clearTimeout(timer),
   };

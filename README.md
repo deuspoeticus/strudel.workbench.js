@@ -4,7 +4,7 @@ An open-source app for seeing and shaping sound in [Strudel](https://strudel.cc)
 Code sits on one side and visual controls on the other. The full plan is in
 [docs/plan.md](docs/plan.md).
 
-This is milestone 3. Put the cursor on a sound with a filter, such as
+This is milestone 4. Put the cursor on a sound with a filter, such as
 `.lpf(600)`, and its LFO appears as a wave. Drag the wave and the code and the
 sound change. Edit the code and the wave changes.
 
@@ -16,6 +16,10 @@ Controls that work together are outlined as a group. With the cursor on `lpf`,
 that is also `lpq`, `lpdepth` and the rest of that filter, wherever they are in
 the chain. Two controls are a group when Strudel's sound engine feeds them into
 the same part, such as one filter or one envelope, on the same sound.
+
+Every track is a ring. One turn is one cycle, and the arcs are its notes, with
+higher notes further out. A filter LFO runs along the outside of its ring. Click
+an arc or a wave and the cursor goes to the code that made it.
 
 ## Run it
 
@@ -62,6 +66,8 @@ the first) and commit the result. The LFO page shares its wave with the app, in
 | Change the filter LFO | Drag an orange handle | Focus the wave, then left and right to choose, up and down to change |
 | Speeds in between | Hold Shift while dragging Speed | |
 | Cancel a drag | | Escape |
+| Go to the code of a note, a filter LFO or a track | Click its arc, wave or ring | Focus the rings, then up and down for a track, left and right for a note, Enter |
+| Hide or show the rings | Hide / Show | |
 | Next tile, tile before | Click it | F6, Shift+F6 |
 | Pin a tile to its sound, or let it follow the cursor again | Pin | P, in a tile |
 | Add a tile | Add tile | N, in a tile |
@@ -79,6 +85,8 @@ network connection).
 - `src/code/`: finds and changes values in the code ([README](src/code/README.md))
 - `src/lens/`: the filter LFO lens. `lfo-model.js` is Strudel's LFO as maths,
   `lfo-lens.js` draws it, `filter-lfo.js` links it to the code
+- `src/radial/`: the rings. `score.js` holds the notes of the playing code,
+  `rings.js` links them to the code, `radial-view.js` draws them
 - `src/focus/`: pins, which move along with edits, the marks in the code, and
   `groups.js`, the list of which controls work together
 - `src/playback/`: decides when a drag runs the code again, and which code
@@ -86,6 +94,7 @@ network connection).
 - `src/lib/focus.svelte.js`: the shared focus that every tile reads
 - `src/lib/Tile.svelte`: the frame of a tile, with its title, pin and keys
 - `src/lib/FilterLens.svelte`: the lens and its buttons
+- `src/lib/RadialView.svelte`: the rings, their text and the list of tracks
 - `src/lib/CodeEditor.svelte`: mounts the editor
 - `src/lib/VisualPanel.svelte`: the panel with the lens, and Strudel's own visuals below it
 - `src/lib/SplitPane.svelte`: the resizable split
@@ -112,6 +121,13 @@ These are guesses, easy to change:
 - a group shows only at the cursor, and a control that is alone has no outline
 - groups don't follow a sound through a variable, or a change to all tracks such
   as `all(x => x.lpq(5))`
+- the rings show the cycle that is playing, so a slow pattern changes at the top.
+  They show edits to notes after Update or Play
+- rings are told apart by their place and the list beside them, not by colour.
+  From about 10 tracks they get thin
+- on load, the starter code is run once in silence, so that its notes can be shown
+- a note goes to its pitch in the code, or to its sound if it has no pitch.
+  A note without quotes, such as `note(60)`, goes to its track
 - code, tiles and split position are not saved between visits
 
 ## Tests
@@ -121,7 +137,7 @@ npm test
 CHROME=/path/to/chrome npm run test:browser
 ```
 
-The second one opens the built app in Chromium. It checks tiles, pins, groups and keys,
+The second one opens the built app in Chromium. It checks tiles, pins, groups, rings and keys,
 then plays and checks the notes Strudel starts while the wave is dragged. `prototypes/lfo-lens` has another one, which
 compares `lfo-model.js` with Strudel's real LFO.
 

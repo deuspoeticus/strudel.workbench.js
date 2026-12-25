@@ -6,7 +6,7 @@ import * as core from '@strudel/core';
 import * as draw from '@strudel/draw';
 import * as mini from '@strudel/mini';
 import * as tonal from '@strudel/tonal';
-import { transpiler } from '@strudel/transpiler';
+import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
 import { redo, undo } from '@codemirror/commands';
 import { StateEffect, Transaction } from '@codemirror/state';
@@ -15,13 +15,59 @@ import { isLiveChange } from '../code/index.js';
 import { focusHighlight } from '../focus/highlight.js';
 import { pinning, readPins } from '../focus/pins.js';
 import { createLiveRunner } from '../playback/live-runner.js';
+import { createScore } from '../radial/score.js';
 
 const { getAudioContext, initAudio, webaudioOutput } = webaudio;
+
+// Strudel's notes don't say which track they are from. So before the code runs,
+// `$: note("c")` becomes `$: _inTrack(note("c"), 3, 12)`, with its place in the code.
+const IN_TRACK = '_inTrack';
+const inTrack = (pattern, from, to) =>
+  core.isPattern(pattern) ? pattern.withContext((context) => ({ ...context, track: [from, to] })) : pattern;
+
+registerTranspilerPlugin({
+  walk: () => ({
+    enter(node) {
+      if (node.type !== 'LabeledStatement' || node.body.type !== 'ExpressionStatement') return;
+      const { expression } = node.body;
+      const { start, end } = expression;
+      const number = (value) => ({ type: 'Literal', value, raw: String(value), start, end });
+      node.body.expression = {
+        type: 'CallExpression',
+        callee: { type: 'Identifier', name: IN_TRACK, start, end },
+        arguments: [expression, number(start), number(end)],
+        optional: false,
+        start,
+        end,
+      };
+    },
+  }),
+});
+
+/** One of Strudel's notes, as src/radial/score.js wants it. */
+function describeHap({ whole, endClipped, value, context }) {
+  const { note, freq, n, s } = Object(value);
+  let pitch = null;
+  if (typeof note === 'number') pitch = note;
+  else if (core.isNote(note)) pitch = core.noteToMidi(note);
+  else if (freq > 0) pitch = core.freqToMidi(freq);
+  const name = note ?? (freq > 0 ? `${Math.round(freq)} Hz` : undefined);
+  const sound = [s, n].filter((part) => part !== undefined).join(':');
+  return {
+    track: context.track ?? null,
+    locations: (context.locations ?? []).map(({ start, end }) => [start, end]),
+    begin: Number(whole.begin),
+    end: Number(endClipped),
+    pitch,
+    sound: sound || String(typeof value === 'object' ? '' : value),
+    label: [typeof note === 'number' ? `note ${note}` : name, sound].filter(Boolean).join(', '),
+  };
+}
 
 /** Makes Strudel's functions available to pattern code and loads the synths. */
 async function prebake() {
   mini.miniAllStrings();
-  await core.evalScope(core, codemirror, draw, mini, tonal, webaudio);
+  await core.evalScope(core, codemirror, draw, mini, tonal, webaudio, { [IN_TRACK]: inTrack });
   webaudio.registerSynthSounds();
 }
 
@@ -83,12 +129,15 @@ const isNumber = (text) => text.trim() !== '' && Number.isFinite(Number(text));
  * @param {(state: import('@codemirror/state').EditorState) => void} options.onEdit
  *   called when the code, the cursor or a pin changes
  * @param {(state: { started: boolean, pending: boolean, isDirty: boolean }) => void} options.onState
+ * @param {(score: ReturnType<typeof createScore>) => void} options.onScore
+ *   called with the notes of the code after each run that worked, also before the first Play
  * @param {(message: string) => void} options.onError called with '' when the error clears
  */
-export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit, onState, onError }) {
+export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit, onState, onScore, onError }) {
   let runner;
   let marks = new Map(); // for the run that is busy
   let whole = false; // is that a run of everything in the editor?
+  let silent = false; // is it only to have something to show?
   let liveError = false; // does the message on screen come from a live change?
 
   /** Strudel's transpiler, with positions moved to where that code is in the editor now. */
@@ -96,13 +145,13 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
     const result = transpiler(code, options);
     marks = new Map();
     const miniLocations = result.miniLocations?.flatMap(([start, end]) => {
-      const place = runner.locate(start, end);
+      const place = runner.trail.locate(start, end);
       if (!place) return [];
       if (place[0] !== start || place[1] !== end) marks.set(`${start}:${end}`, { start: place[0], end: place[1] });
       return [place];
     });
     const widgets = result.widgets?.flatMap((widget) => {
-      const place = runner.locate(widget.from, widget.to);
+      const place = runner.trail.locate(widget.from, widget.to);
       return place ? [{ ...widget, from: place[0], to: place[1] }] : [];
     });
     return { ...result, miniLocations, widgets };
@@ -111,7 +160,7 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
   const reportState = () => {
     const { started, pending } = mirror.repl.state;
     // Live changes run many times a second, so they don't count as loading.
-    onState({ started, pending: pending && whole, isDirty: runner.hasEdits });
+    onState({ started, pending: pending && whole && !silent, isDirty: runner.hasEdits });
   };
 
   const mirror = new WorkbenchMirror({
@@ -128,9 +177,17 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
     beforeEval: async () => {
       if (whole || liveError) onError('');
       liveError = false;
-      await unlockAudio();
+      if (!silent) await unlockAudio();
     },
-    afterEval: () => (mirror.marks = marks),
+    afterEval: ({ pattern }) => {
+      mirror.marks = marks;
+      const query = (cycle) =>
+        pattern
+          .queryArc(cycle, cycle + 1, { _cps: mirror.repl.scheduler.cps, cyclist: 'cyclist' })
+          .filter(({ whole }) => whole) // the rest are signals, which have no notes
+          .map(describeHap);
+      onScore(createScore({ query, locate: runner.trail.locate }));
+    },
     onEvalError: (error) => {
       liveError = !whole;
       onError(error.message);
@@ -144,9 +201,10 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
     isPlaying: () => mirror.repl.state.started,
     // Strudel returns nothing after an error, and refuses empty code. A live
     // change never starts the player, so it can't undo a Stop.
-    evaluate: async (code, everything) => {
+    evaluate: async (code, everything, unheard) => {
       whole = everything;
-      return (await mirror.repl.evaluate(code || '\n', whole)) !== undefined;
+      silent = unheard;
+      return (await mirror.repl.evaluate(code || '\n', whole && !silent)) !== undefined;
     },
   });
   mirror.runAll = async () => {
@@ -171,6 +229,8 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
   };
   document.addEventListener(core.logger.key, onLog);
 
+  runner.prepare();
+
   return {
     /** The CodeMirror view, for the lenses. */
     view,
@@ -179,6 +239,8 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
       view.dispatch({ selection: { anchor: position }, scrollIntoView: true });
       view.focus();
     },
+    /** Where the player is, in cycles. 0 while it is stopped. */
+    now: () => Math.max(0, mirror.repl.scheduler.now()),
     undo: () => undo(view),
     redo: () => redo(view),
     /** Runs the current code. While playing, this swaps in the edited pattern. */

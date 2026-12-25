@@ -26,6 +26,7 @@ For lenses that show several functions at once:
 - `readChains(state)` lists every call in the chain around the cursor, and `findCalls(state, names)` finds calls anywhere.
 - `readSameSound(state, accept)` finds the calls that shape the same sound as the one at the cursor, also across `stack(...)` and callbacks.
 - `readTracks(state)` lists the tracks, with a title for each.
+- `stringAt(state, position)` finds the string at a position, and the functions around it.
 - `startAdd(view, call, 'lpdepth')` is a drag that adds a function which isn't there yet. `addCall` adds one in a single step.
 - `setWord(view, value, 'saw')` replaces a word such as `"sine"`.
 - `isLiveChange(transaction)` tells these changes, and undoing them, apart from typing.
