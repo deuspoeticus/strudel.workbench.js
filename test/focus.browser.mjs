@@ -50,6 +50,9 @@ assert.equal(await code(), two);
 
 // Unfinished code above it, typed for real
 await moveTo('$: note("<[c4');
+await page.keyboard.press('Shift+F6'); // tile 1 -> rings
+assert.equal(await page.evaluate(() => document.activeElement.closest('[data-tile]').dataset.tile), 'radial');
+await page.keyboard.press('F6');
 await page.keyboard.press('F6'); // tile 1 -> tile 2
 await page.keyboard.press('F6'); // tile 2 -> code
 assert.ok(await page.evaluate(() => document.activeElement.classList.contains('cm-content')), 'F6 goes round to the code');
@@ -66,6 +69,7 @@ await page.waitForFunction(() => document.querySelector('section.tile .place')?.
 await setCode(two, two.indexOf('600'));
 const inTile = () => page.evaluate(() => [...document.querySelectorAll('section.tile')].indexOf(document.activeElement.closest('section.tile')));
 await page.locator('.cm-content').focus();
+await page.keyboard.press('F6'); // code -> rings
 await page.keyboard.press('F6');
 assert.equal(await inTile(), 0);
 await page.keyboard.press('p'); // it was pinned to deleted code

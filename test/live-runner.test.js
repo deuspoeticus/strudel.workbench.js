@@ -118,8 +118,31 @@ describe('live runner', () => {
   });
   it('says where the code of the last run is in the editor', async () => {
     change('a(1)', '// hi\na(1)', 'typed');
-    assert.deepEqual(runner.locate(5, 9), [11, 15]);
+    assert.deepEqual(runner.trail.locate(5, 9), [11, 15]);
     change('b(2)', '', 'typed');
-    assert.equal(runner.locate(5, 9), null);
+    assert.equal(runner.trail.locate(5, 9), null);
+  });
+
+  it('keeps the places of the last run that worked, also after one that failed', async () => {
+    const { trail } = runner;
+    evaluate = async () => false;
+    change('a(1)', 'long(1)', 'typed');
+    await runner.runAll();
+    change('long(1)', 'longer(1)', 'typed');
+    assert.deepEqual(trail.locate(5, 9), [10, 14]);
+  });
+
+  it('can run without starting, and Play still starts it', async () => {
+    const silents = [];
+    const quiet = createLiveRunner({
+      getDoc: () => doc,
+      isPlaying: () => false,
+      evaluate: async (_code, _whole, silent) => (silents.push(silent), await sleep(5), true),
+    });
+    quiet.prepare();
+    await sleep(1);
+    await quiet.runAll();
+    await sleep(20);
+    assert.deepEqual(silents, [true, false]);
   });
 });

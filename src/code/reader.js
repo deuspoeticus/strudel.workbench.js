@@ -146,6 +146,21 @@ export function readTracks(state) {
   return tracks;
 }
 
+/**
+ * The string at a position, as `{ from, to, inside }` with its quotes, or null.
+ * `inside` holds the names of the functions around it, innermost first.
+ */
+export function stringAt(state, pos) {
+  const tree = fullTree(state);
+  if (!tree) return null;
+  for (const node of ancestors(tree, pos)) {
+    if (node.name !== 'String' && node.name !== 'TemplateString') continue;
+    const inside = callsTouching(state, tree, pos).map(({ call }) => call.fn.name);
+    return { from: node.from, to: node.to, inside };
+  }
+  return null;
+}
+
 /** True for `s("bd")` in `s("bd").lpf(400)`: a longer chain goes on from here. */
 function isInnerLink(node) {
   const up = node.parent;

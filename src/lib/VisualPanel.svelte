@@ -3,9 +3,10 @@
   import { removePin } from '../focus/pins.js';
   import FilterLens from './FilterLens.svelte';
   import FocusBar from './FocusBar.svelte';
+  import RadialView from './RadialView.svelte';
   import { focusTile } from './tiles.js';
 
-  let { editor, focus } = $props();
+  let { editor, focus, score, playback } = $props();
   let panel;
   let canvas;
   let tiles = $state([1]); // their ids, from top to bottom
@@ -40,6 +41,7 @@
 <section aria-label="Visual panel" bind:this={panel}>
   {#if editor}
     <FocusBar {focus} onadd={add} />
+    <RadialView {editor} {focus} {score} {playback} />
     {#each tiles as id (id)}
       <FilterLens {id} {editor} {focus} onadd={add} onclose={tiles.length > 1 ? () => close(id) : undefined} />
     {/each}
