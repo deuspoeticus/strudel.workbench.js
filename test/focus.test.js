@@ -106,7 +106,7 @@ describe('unfinished code', () => {
     for (const place of [0, BASS.length + 1, BASS.length + 2, CODE.length]) {
       const view = pinnedOnPad();
       const look = () => {
-        focusMarks(view.state);
+        focusMarks(view.state); // reads the group too
         readTracks(view.state);
         describeFilterLfo(readFilterLfo(view.state));
         describeFilterLfo(read(view.state));
@@ -145,6 +145,11 @@ describe('what the editor marks', () => {
       ['cm-focused-value', '600'],
     ]);
     assert.deepEqual(marks(stateFrom('// |')), []);
+  });
+  it('marks every control of the group, and nothing between them', () => {
+    assert.deepEqual(marks(stateFrom('s("a").lpf(600).gain(1).lpq(|5)')).filter(([name]) => name === 'cm-focused-group').map(([, code]) => code), [
+      'lpf(600)', 'lpq(5)',
+    ]);
   });
   it('marks every line of a pinned sound, with what a lens adds to it', () => {
     const view = pinnedOnPad();

@@ -1,4 +1,5 @@
 import { readAt, readTracks } from '../code/index.js';
+import { readGroup } from '../focus/groups.js';
 import { readPin } from '../focus/pins.js';
 
 /**
@@ -10,6 +11,8 @@ export class Focus {
   code = $state.raw(null);
   /** The track, function and value under the cursor, as `readAt` gives them. */
   at = $derived(this.code && readAt(this.code));
+  /** The controls that work together with the one under the cursor, as `readGroup` gives them. */
+  group = $derived(this.code && readGroup(this.code));
   tracks = $derived(this.code ? readTracks(this.code) : []);
 
   /** The name to show for the track at a position, or '' outside a track. */

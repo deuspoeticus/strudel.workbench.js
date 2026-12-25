@@ -26,6 +26,17 @@ assert.equal(await path.textContent(), 'pad › lpf › 900');
 assert.equal(await page.locator('.cm-focused-function').textContent(), 'lpf(900)');
 assert.equal(await page.locator('.cm-focused-value').textContent(), '900');
 
+// The controls that work with the one under the cursor
+const group = () => page.locator('.cm-focused-group').allTextContents();
+assert.deepEqual(await group(), [], 'a lone filter has no group');
+await moveTo('6)');
+assert.deepEqual(await group(), ['lpf(600)', 'lpq(6)', 'lpsync(1)', 'lpdepth(2)', 'lpshape("sine")']);
+assert.equal(await page.locator('.bar .group').textContent(), 'Low-pass filter, 5 controls');
+await shot('group');
+await moveTo('.4');
+assert.deepEqual(await group(), ['attack(.2)', 'release(.4)'], 'not the gain, nor the other track');
+await moveTo('900');
+
 await tiles.first().getByRole('button', { name: 'Pin' }).click();
 await moveTo('600');
 assert.deepEqual(await places(), ['pad, line 20', 'Track 1, line 5'], 'the pinned tile stays');
