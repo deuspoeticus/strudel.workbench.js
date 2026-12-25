@@ -21,6 +21,10 @@ Every track is a ring. One turn is one cycle, and the arcs are its notes, with
 higher notes further out. A filter LFO runs along the outside of its ring. Click
 an arc or a wave and the cursor goes to the code that made it.
 
+It works on phones too. Held upright, the code is above the visuals, and on its
+side they are next to each other. **Filters** and **Tracks** choose which tiles
+to see. Undo and Redo have buttons, because there are no keys for them.
+
 ## Run it
 
 You need Node 22.12 or newer.
@@ -62,7 +66,7 @@ the first) and commit the result. The LFO page shares its wave with the app, in
 | --- | --- | --- |
 | Play, or apply edits while playing | Play / Update | Ctrl+Enter |
 | Stop | Stop | Ctrl+. |
-| Undo, redo (a whole drag is one step) | | Ctrl+Z, Ctrl+Shift+Z |
+| Undo, redo (a whole drag is one step) | Arrows, on touch screens | Ctrl+Z, Ctrl+Shift+Z |
 | Change the filter LFO | Drag an orange handle | Focus the wave, then left and right to choose, up and down to change |
 | Speeds in between | Hold Shift while dragging Speed | |
 | Cancel a drag | | Escape |
@@ -75,6 +79,7 @@ the first) and commit the result. The LFO page shares its wave with the app, in
 | Go to the code a tile shows | Click its track and line | |
 | Back to the code | | Escape, in a tile |
 | Resize the split | Drag the divider | Focus the divider, then arrow keys, Home or End |
+| Test pages and source, on a phone | The button with three lines | |
 
 Only Strudel's built-in synths are loaded. For drum samples, add a line such as
 `samples('github:tidalcycles/dirt-samples')` at the top of your code (needs a
@@ -98,6 +103,8 @@ network connection).
 - `src/lib/CodeEditor.svelte`: mounts the editor
 - `src/lib/VisualPanel.svelte`: the panel with the lens, and Strudel's own visuals below it
 - `src/lib/SplitPane.svelte`: the resizable split
+- `src/lib/screen.svelte.js`: what counts as a phone or a touch screen, and room for
+  the on-screen keyboard
 - `src/lib/starter-code.js`: the pattern shown on load
 
 ## Choices still open
@@ -128,6 +135,8 @@ These are guesses, easy to change:
 - on load, the starter code is run once in silence, so that its notes can be shown
 - a note goes to its pitch in the code, or to its sound if it has no pitch.
   A note without quotes, such as `note(60)`, goes to its track
+- on a phone, filters are shown first, and tapping a note or a track moves the
+  cursor without opening the keyboard. While you type, only the code is shown
 - code, tiles and split position are not saved between visits
 
 ## Tests
@@ -138,7 +147,8 @@ CHROME=/path/to/chrome npm run test:browser
 ```
 
 The second one opens the built app in Chromium. It checks tiles, pins, groups, rings and keys,
-then plays and checks the notes Strudel starts while the wave is dragged. `prototypes/lfo-lens` has another one, which
+then plays and checks the notes Strudel starts while the wave is dragged. `test/phone.browser.mjs`
+does the same at the size of a phone, with touch. `prototypes/lfo-lens` has another one, which
 compares `lfo-model.js` with Strudel's real LFO.
 
 ## Updating Strudel

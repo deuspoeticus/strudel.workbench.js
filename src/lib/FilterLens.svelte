@@ -94,9 +94,10 @@
           aria-pressed={!!lfo?.active && lfo.shape === shape}
           disabled={shapeLocked}
           onclick={() => edits.setShape(shape)}
+          aria-label={shape}
         >
           <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><path d={ICONS[shape]} /></svg>
-          {shape}
+          <span class="name">{shape}</span>
         </button>
       {/each}
     </div>
@@ -196,5 +197,43 @@
     min-height: 2.8em;
     margin: 0;
     color: var(--ui-muted);
+  }
+
+  @media (pointer: coarse) {
+    label {
+      min-height: 40px;
+    }
+
+    [type='checkbox'] {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  @media (max-width: 540px), (max-height: 500px) {
+    .values {
+      min-height: 22px;
+    }
+
+    .range {
+      font-size: 16px;
+    }
+
+    .stage {
+      flex-basis: 210px;
+    }
+
+    .shapes {
+      flex-wrap: nowrap;
+    }
+
+    .shapes button {
+      flex: 1;
+      justify-content: center;
+    }
+
+    .name {
+      display: none;
+    }
   }
 </style>

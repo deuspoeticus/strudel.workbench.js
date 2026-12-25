@@ -126,6 +126,8 @@ const isNumber = (text) => text.trim() !== '' && Number.isFinite(Number(text));
  * @param {HTMLElement} options.root element that will hold the editor
  * @param {string} options.initialCode
  * @param {number} options.initialCursor
+ * @param {() => boolean} options.takesKeyboard
+ *   asked when the cursor is sent to a place: should the keyboard go to the editor too?
  * @param {(state: import('@codemirror/state').EditorState) => void} options.onEdit
  *   called when the code, the cursor or a pin changes
  * @param {(state: { started: boolean, pending: boolean, isDirty: boolean }) => void} options.onState
@@ -133,7 +135,7 @@ const isNumber = (text) => text.trim() !== '' && Number.isFinite(Number(text));
  *   called with the notes of the code after each run that worked, also before the first Play
  * @param {(message: string) => void} options.onError called with '' when the error clears
  */
-export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit, onState, onScore, onError }) {
+export function createWorkbenchEditor({ root, initialCode, initialCursor, takesKeyboard, onEdit, onState, onScore, onError }) {
   let runner;
   let marks = new Map(); // for the run that is busy
   let whole = false; // is that a run of everything in the editor?
@@ -234,17 +236,25 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
   return {
     /** The CodeMirror view, for the lenses. */
     view,
-    /** Puts the cursor at `position`, and the keyboard in the editor. */
+    /** Puts the cursor at `position`, and the keyboard in the editor unless that would open an on-screen one. */
     goTo(position) {
       view.dispatch({ selection: { anchor: position }, scrollIntoView: true });
-      view.focus();
+      if (takesKeyboard()) view.focus();
     },
     /** Where the player is, in cycles. 0 while it is stopped. */
     now: () => Math.max(0, mirror.repl.scheduler.now()),
     undo: () => undo(view),
     redo: () => redo(view),
     /** Runs the current code. While playing, this swaps in the edited pattern. */
-    play: () => mirror.evaluate(),
+    play() {
+      // Safari only allows this right in the tap, not after the synths have loaded.
+      getAudioContext().resume();
+      return mirror.evaluate();
+    },
+    setLook({ fontSize, wrap }) {
+      mirror.setFontSize(fontSize);
+      mirror.setLineWrappingEnabled(wrap);
+    },
     stop: () => mirror.stop(),
     destroy() {
       document.removeEventListener(core.logger.key, onLog);
