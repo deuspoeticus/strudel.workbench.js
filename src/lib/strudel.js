@@ -12,6 +12,8 @@ import { redo, undo } from '@codemirror/commands';
 import { StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { isLiveChange } from '../code/index.js';
+import { focusHighlight } from '../focus/highlight.js';
+import { pinning, readPins } from '../focus/pins.js';
 import { createLiveRunner } from '../playback/live-runner.js';
 
 const { getAudioContext, initAudio, webaudioOutput } = webaudio;
@@ -78,7 +80,8 @@ const isNumber = (text) => text.trim() !== '' && Number.isFinite(Number(text));
  * @param {HTMLElement} options.root element that will hold the editor
  * @param {string} options.initialCode
  * @param {number} options.initialCursor
- * @param {() => void} options.onEdit called when the code or the cursor changes
+ * @param {(state: import('@codemirror/state').EditorState) => void} options.onEdit
+ *   called when the code, the cursor or a pin changes
  * @param {(state: { started: boolean, pending: boolean, isDirty: boolean }) => void} options.onState
  * @param {(message: string) => void} options.onError called with '' when the error clears
  */
@@ -157,9 +160,10 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
       runner.changed(tr.changes, isLiveChange(tr) ? 'live' : isSliderChange(tr) ? 'heard' : 'typed');
     }
     if (update.docChanged) reportState();
-    if (update.docChanged || update.selectionSet) onEdit();
+    const pinsChanged = readPins(update.startState) !== readPins(update.state);
+    if (update.docChanged || update.selectionSet || pinsChanged) onEdit(update.state);
   });
-  view.dispatch({ effects: StateEffect.appendConfig.of(watch), selection: { anchor: initialCursor } });
+  view.dispatch({ effects: StateEffect.appendConfig.of([pinning, focusHighlight, watch]), selection: { anchor: initialCursor } });
 
   // Errors during playback, such as an unknown sound name, only reach the log.
   const onLog = ({ detail }) => {
@@ -170,6 +174,11 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit
   return {
     /** The CodeMirror view, for the lenses. */
     view,
+    /** Puts the cursor at `position`, and the keyboard in the editor. */
+    goTo(position) {
+      view.dispatch({ selection: { anchor: position }, scrollIntoView: true });
+      view.focus();
+    },
     undo: () => undo(view),
     redo: () => redo(view),
     /** Runs the current code. While playing, this swaps in the edited pattern. */

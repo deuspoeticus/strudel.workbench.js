@@ -238,7 +238,7 @@ export function createLfoLens(canvas, { onEdit, colors }) {
     pointercancel: () => finish('cancel'),
     pointerleave: () => { if (!drag && hover) { hover = null; draw(); } },
     keydown(e) {
-      if (e.key === 'Escape' && drag) return finish('cancel');
+      if (e.key === 'Escape' && drag) { e.preventDefault(); return finish('cancel'); }
       const list = handles().filter((h) => !h.locked);
       if (drag || !list.length) return;
       const i = list.findIndex((h) => h.id === picked);

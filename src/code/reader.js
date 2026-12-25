@@ -11,12 +11,13 @@ const COMMENTS = new Set(['LineComment', 'BlockComment']);
  * Finds what the cursor is on.
  *
  * Returns null when the cursor is in neither a track nor a function call.
- * Otherwise returns `{ track, fn, args, value }`:
+ * Otherwise returns `{ track, fn, args, value, to }`:
  *
  * - `track`: `{ name, from, to }` for `$: ...` or `drums: ...`, or null
  * - `fn`: `{ name, from, to }`, the position of the function's name, or null
  * - `args`: every value passed to that function
  * - `value`: the one of `args` that the cursor touches, or null
+ * - `to`: where the function's call ends, or null
  *
  * Each value is `{ index, kind, text, from, to, editable }`. `kind` is
  * 'number', 'pattern' ("..." or `...`), 'string' ('...') or 'code' (the rest).
@@ -40,11 +41,11 @@ export function readAt(state, pos = state.selection.main.head) {
   }
 
   const track = findTrack(state, tree, pos) ?? (call && findTrack(state, tree, call.fn.from));
-  if (!call) return track ? { track, fn: null, args: [], value: null } : null;
+  if (!call) return track ? { track, fn: null, args: [], value: null, to: null } : null;
 
   const args = readArgs(state, call.argList);
   const value = args.find((arg) => arg.from <= pos && pos <= arg.to)?.value ?? null;
-  return { track, fn: call.fn, args: args.map((arg) => arg.value), value };
+  return { track, fn: call.fn, args: args.map((arg) => arg.value), value, to: call.argsTo };
 }
 
 /**
@@ -83,6 +84,22 @@ export function findCalls(state, names) {
     },
   });
   return calls;
+}
+
+/**
+ * Every track, from top to bottom, as `{ name, title, from, to }`. `title` is
+ * for people: tracks that are all called `$` get their place in the list instead.
+ */
+export function readTracks(state) {
+  const tracks = [];
+  for (let node = fullTree(state)?.topNode.firstChild; node; node = node.nextSibling) {
+    const label = node.name === 'LabeledStatement' && node.getChild('Label');
+    if (!label) continue;
+    const name = state.sliceDoc(label.from, label.to);
+    const title = /^[_$]+$/.test(name) ? `Track ${tracks.length + 1}` : name;
+    tracks.push({ name, title, from: node.from, to: node.to });
+  }
+  return tracks;
 }
 
 /** True for `s("bd")` in `s("bd").lpf(400)`: a longer chain goes on from here. */

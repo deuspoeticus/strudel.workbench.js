@@ -19,11 +19,12 @@ drag.move(620);
 drag.end(); // on pointerup and pointercancel; drag.cancel() puts 400 back
 ```
 
-`readAt` returns `{ track, fn, args, value }`, or null. The comments in `src/` describe every field and every refusal.
+`readAt` returns `{ track, fn, args, value, to }`, or null. The comments in `src/` describe every field and every refusal.
 
 For lenses that show several functions at once:
 
 - `readChains(state)` lists every call in the chain around the cursor, and `findCalls(state, names)` finds calls anywhere.
+- `readTracks(state)` lists the tracks, with a title for each.
 - `startAdd(view, call, 'lpdepth')` is a drag that adds a function which isn't there yet. `addCall` adds one in a single step.
 - `setWord(view, value, 'saw')` replaces a word such as `"sine"`.
 - `isLiveChange(transaction)` tells these changes, and undoing them, apart from typing.

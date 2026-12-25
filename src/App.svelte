@@ -2,12 +2,15 @@
   import CodeEditor from './lib/CodeEditor.svelte';
   import SplitPane from './lib/SplitPane.svelte';
   import VisualPanel from './lib/VisualPanel.svelte';
+  import { Focus } from './lib/focus.svelte.js';
   import { starterCode, starterCursor } from './lib/starter-code.js';
+  import { stepTile } from './lib/tiles.js';
+
+  const focus = new Focus();
 
   let editor = $state.raw(null);
   let playback = $state.raw({ started: false, pending: false, isDirty: false });
   let error = $state('');
-  let revision = $state(0); // goes up when the code or the cursor changes
 
   let status = $derived.by(() => {
     if (playback.pending) return 'Loading';
@@ -17,6 +20,11 @@
 
   /** The editor handles its own keys. These make the same ones work on a lens or a button. */
   function onkeydown(event) {
+    if (event.key === 'F6' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault(); // browsers use it for the address bar
+      stepTile(event.shiftKey ? -1 : 1);
+      return;
+    }
     if (!editor || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey) return;
     if (editor.view.dom.contains(event.target)) return;
     const key = event.key.toLowerCase();
@@ -62,14 +70,14 @@
         <CodeEditor
           initialCode={starterCode}
           initialCursor={starterCursor}
-          onEdit={() => revision++}
+          onEdit={(state) => (focus.code = state)}
           onReady={(created) => (editor = created)}
           onState={(state) => (playback = state)}
           onError={(message) => (error = message)}
         />
       {/snippet}
       {#snippet right()}
-        <VisualPanel {editor} {revision} />
+        <VisualPanel {editor} {focus} />
       {/snippet}
     </SplitPane>
   </main>
