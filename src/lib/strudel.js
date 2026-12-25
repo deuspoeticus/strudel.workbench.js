@@ -8,6 +8,11 @@ import * as mini from '@strudel/mini';
 import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
+import { redo, undo } from '@codemirror/commands';
+import { StateEffect, Transaction } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { isLiveChange } from '../code/index.js';
+import { createLiveRunner } from '../playback/live-runner.js';
 
 const { getAudioContext, initAudio, webaudioOutput } = webaudio;
 
@@ -28,33 +33,133 @@ async function unlockAudio() {
 }
 
 /**
+ * Strudel's editor assumes that the code in it is the code that plays. While a
+ * lens is dragged that isn't always so, and these two methods allow for it.
+ */
+class WorkbenchMirror extends codemirror.StrudelMirror {
+  /** Set after construction. Strudel's own key bindings call `evaluate`. */
+  runAll = null;
+  /** Position in the playing code -> position the mark was given in the editor. */
+  marks = new Map();
+
+  async evaluate() {
+    this.flash();
+    await this.runAll();
+  }
+
+  highlight(haps, time) {
+    if (!this.marks.size) return super.highlight(haps, time);
+    const moved = haps.map((hap) => ({
+      whole: hap.whole,
+      value: hap.value,
+      context: {
+        locations: hap.context?.locations?.map((place) => this.marks.get(`${place.start}:${place.end}`) ?? place),
+      },
+    }));
+    super.highlight(moved, time);
+  }
+}
+
+/** Strudel's inline sliders write their number without any label, and are heard by themselves. */
+function isSliderChange(tr) {
+  if (tr.annotation(Transaction.userEvent)) return false;
+  let numbers = true;
+  tr.changes.iterChanges((from, to, _fromB, _toB, insert) => {
+    numbers &&= isNumber(tr.startState.sliceDoc(from, to)) && isNumber(insert.toString());
+  });
+  return numbers;
+}
+const isNumber = (text) => text.trim() !== '' && Number.isFinite(Number(text));
+
+/**
  * Creates the Strudel editor and player inside `root`.
  *
  * @param {object} options
  * @param {HTMLElement} options.root element that will hold the editor
  * @param {string} options.initialCode
+ * @param {number} options.initialCursor
+ * @param {() => void} options.onEdit called when the code or the cursor changes
  * @param {(state: { started: boolean, pending: boolean, isDirty: boolean }) => void} options.onState
  * @param {(message: string) => void} options.onError called with '' when the error clears
  */
-export function createWorkbenchEditor({ root, initialCode, onState, onError }) {
-  const mirror = new codemirror.StrudelMirror({
+export function createWorkbenchEditor({ root, initialCode, initialCursor, onEdit, onState, onError }) {
+  let runner;
+  let marks = new Map(); // for the run that is busy
+  let whole = false; // is that a run of everything in the editor?
+  let liveError = false; // does the message on screen come from a live change?
+
+  /** Strudel's transpiler, with positions moved to where that code is in the editor now. */
+  function placedTranspiler(code, options) {
+    const result = transpiler(code, options);
+    marks = new Map();
+    const miniLocations = result.miniLocations?.flatMap(([start, end]) => {
+      const place = runner.locate(start, end);
+      if (!place) return [];
+      if (place[0] !== start || place[1] !== end) marks.set(`${start}:${end}`, { start: place[0], end: place[1] });
+      return [place];
+    });
+    const widgets = result.widgets?.flatMap((widget) => {
+      const place = runner.locate(widget.from, widget.to);
+      return place ? [{ ...widget, from: place[0], to: place[1] }] : [];
+    });
+    return { ...result, miniLocations, widgets };
+  }
+
+  const reportState = () => {
+    const { started, pending } = mirror.repl.state;
+    // Live changes run many times a second, so they don't count as loading.
+    onState({ started, pending: pending && whole, isDirty: runner.hasEdits });
+  };
+
+  const mirror = new WorkbenchMirror({
     id: 'workbench',
     root,
     initialCode,
     prebake,
-    transpiler,
+    transpiler: placedTranspiler,
     getTime: () => getAudioContext().currentTime,
     onSchedule: webaudioOutput,
     // Used by Strudel's own visuals, such as .pianoroll(). Same range as strudel.cc.
     drawContext: draw.getDrawContext(),
     drawTime: [-2, 2],
     beforeEval: async () => {
-      onError('');
+      if (whole || liveError) onError('');
+      liveError = false;
       await unlockAudio();
     },
-    onEvalError: (error) => onError(error.message),
-    onUpdateState: ({ started, pending, isDirty }) => onState({ started, pending, isDirty }),
+    afterEval: () => (mirror.marks = marks),
+    onEvalError: (error) => {
+      liveError = !whole;
+      onError(error.message);
+    },
+    onUpdateState: () => runner && reportState(),
   });
+  const view = mirror.editor;
+
+  runner = createLiveRunner({
+    getDoc: () => view.state.doc,
+    isPlaying: () => mirror.repl.state.started,
+    // Strudel returns nothing after an error, and refuses empty code. A live
+    // change never starts the player, so it can't undo a Stop.
+    evaluate: async (code, everything) => {
+      whole = everything;
+      return (await mirror.repl.evaluate(code || '\n', whole)) !== undefined;
+    },
+  });
+  mirror.runAll = async () => {
+    await runner.runAll();
+    reportState();
+  };
+
+  const watch = EditorView.updateListener.of((update) => {
+    for (const tr of update.transactions) {
+      if (!tr.docChanged) continue;
+      runner.changed(tr.changes, isLiveChange(tr) ? 'live' : isSliderChange(tr) ? 'heard' : 'typed');
+    }
+    if (update.docChanged) reportState();
+    if (update.docChanged || update.selectionSet) onEdit();
+  });
+  view.dispatch({ effects: StateEffect.appendConfig.of(watch), selection: { anchor: initialCursor } });
 
   // Errors during playback, such as an unknown sound name, only reach the log.
   const onLog = ({ detail }) => {
@@ -63,16 +168,19 @@ export function createWorkbenchEditor({ root, initialCode, onState, onError }) {
   document.addEventListener(core.logger.key, onLog);
 
   return {
-    /** The CodeMirror view, for the code reader and writer to come. */
-    view: mirror.editor,
+    /** The CodeMirror view, for the lenses. */
+    view,
+    undo: () => undo(view),
+    redo: () => redo(view),
     /** Runs the current code. While playing, this swaps in the edited pattern. */
     play: () => mirror.evaluate(),
     stop: () => mirror.stop(),
     destroy() {
       document.removeEventListener(core.logger.key, onLog);
+      runner.destroy();
       mirror.stop();
       mirror.clear();
-      mirror.editor.destroy();
+      view.destroy();
     },
   };
 }

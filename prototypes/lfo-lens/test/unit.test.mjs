@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveLfo, cutoffAtCycle, levels } from '../src/lfo-model.js';
+import { resolveLfo, cutoffAtCycle, levels } from '../../../src/lens/lfo-model.js';
 import { readFilterLfo, valuesOf, editFor } from '../src/code-reader.js';
 
 const vals = (code, at) => valuesOf(readFilterLfo(code, at));

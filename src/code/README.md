@@ -3,7 +3,7 @@
 Finds the Strudel function and value under the cursor, and replaces only that value. Plain JavaScript on top of CodeMirror, with no Svelte and no Strudel dependency.
 
 ```js
-import { readAt, setValue, startDrag } from 'code-reader-writer';
+import { readAt, setValue, startDrag } from './src/code/index.js';
 
 // `view` is the CodeMirror editor, such as `strudelMirror.editor`.
 const found = readAt(view.state); // or readAt(view.state, position)
@@ -21,7 +21,14 @@ drag.end(); // on pointerup and pointercancel; drag.cancel() puts 400 back
 
 `readAt` returns `{ track, fn, args, value }`, or null. The comments in `src/` describe every field and every refusal.
 
-The writer changes the text and nothing else. The sound changes only when the code is evaluated again.
+For lenses that show several functions at once:
+
+- `readChains(state)` lists every call in the chain around the cursor, and `findCalls(state, names)` finds calls anywhere.
+- `startAdd(view, call, 'lpdepth')` is a drag that adds a function which isn't there yet. `addCall` adds one in a single step.
+- `setWord(view, value, 'saw')` replaces a word such as `"sine"`.
+- `isLiveChange(transaction)` tells these changes, and undoing them, apart from typing.
+
+The writer changes the text and nothing else. `src/playback` decides when it is heard.
 
 ## What can be edited
 
@@ -29,13 +36,15 @@ The writer changes the text and nothing else. The sound changes only when the co
 | --- | --- | --- |
 | Plain decimal number | `400`, `-0.5`, `1e3` | yes |
 | Number inside another call | the `100` in `lpf(sine.range(100, 2000))` | yes |
-| Pattern string | `"<400 800>"`, and also `"400"` | no, `kind: 'pattern'` |
-| Plain string | `'bd'` | no, `kind: 'string'` |
+| Single number in quotes | `"400"` | yes, the quotes stay |
+| Pattern string | `"<400 800>"`, `"400*2"` | no, `kind: 'pattern'` |
+| Single word in quotes | `"sine"`, `'sine'` | only with `setWord` |
+| Plain string | `'400'` | no, `kind: 'string'` |
 | Anything else | `4 * 2`, `cutoff`, `[1, 2]`, `0xff` | no, `kind: 'code'` |
 
 ## Guesses to confirm
 
-1. **Pattern strings are read-only for now.** This is a working choice that can change later. The syntax tree sees `"<400 800>"` as one string.
+1. **Pattern strings are read-only for now**, apart from a single number or word. This is a working choice that can change later. The syntax tree sees `"<400 800>"` as one string.
 2. **On the function's name, `value` is null.** The cursor has to touch the value itself. `args` still lists every value, so a lens can choose the first.
 3. **New numbers are rounded to 3 decimals**, or to as many as the old number had if that is more. Pass `{ decimals }` to change it.
 4. **If the value itself is edited during a drag, the drag stops** and the typed text wins. Undo then goes back to the last dragged number, not to the one before the drag.
@@ -48,9 +57,4 @@ The writer changes the text and nothing else. The sound changes only when the co
 
 ## Tests
 
-```sh
-npm install
-npm test
-```
-
-The tests include one run inside the real editor from `@strudel/codemirror` 1.4.0, in a simulated browser. They play no sound.
+Run `npm test` in the main folder. The tests include one run inside the real editor from `@strudel/codemirror` 1.4.0, in a simulated browser. They play no sound.

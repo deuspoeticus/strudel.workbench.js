@@ -1,7 +1,8 @@
-<!-- Empty on purpose. The first lens goes here in milestone 2. -->
 <script>
   import { onMount } from 'svelte';
+  import FilterLens from './FilterLens.svelte';
 
+  let { editor, revision } = $props();
   let canvas;
 
   onMount(() => {
@@ -15,7 +16,9 @@
 </script>
 
 <section aria-label="Visual panel">
-  <p>Visual panel</p>
+  {#if editor}
+    <FilterLens {editor} {revision} />
+  {/if}
   <!--
     Strudel's own visuals, such as .pianoroll(), draw on the canvas with this id.
     Without it, Strudel adds one that covers the whole page.
@@ -25,18 +28,17 @@
 
 <style>
   section {
-    position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
     height: 100%;
+    overflow: auto;
     background: var(--ui-panel);
-    color: var(--ui-muted);
   }
 
   canvas {
-    position: absolute;
-    inset: 0;
+    display: block;
+    flex: 1 0 120px;
     width: 100%;
-    height: 100%;
+    min-height: 0;
   }
 </style>

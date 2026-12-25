@@ -2,7 +2,7 @@
 // A small stand-in for the project's shared code reader and writer.
 // It finds the lowpass LFO values around the cursor and describes edits. It never changes code itself.
 import { parser } from '@lezer/javascript';
-import { SHAPES } from './lfo-model.js';
+import { SHAPES } from '../../../src/lens/lfo-model.js';
 
 const CONTROLS = {
   lpf: 'cutoff', cutoff: 'cutoff', ctf: 'cutoff', lp: 'cutoff',

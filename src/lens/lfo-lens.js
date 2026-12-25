@@ -271,6 +271,7 @@ export function createLfoLens(canvas, { onEdit, colors }) {
     update(next) {
       state = next;
       if (state?.lfo) { if (!drag || !view) fitView(); } else hover = null;
+      if (document.activeElement === canvas) announce();
       draw();
     },
     setLog(on) { log = on; draw(); },

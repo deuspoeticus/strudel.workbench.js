@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import { redo, undo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { JSDOM } from 'jsdom';
-import { formatNumber, readAt, setValue, startDrag } from '../src/index.js';
+import { addCall, formatNumber, isLiveChange, readAt, readChains, setValue, setWord, startAdd, startDrag } from '../src/code/index.js';
 import { stateFrom } from './helpers.js';
 
 const { window } = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true, url: 'http://localhost' });
@@ -59,7 +59,7 @@ describe('setValue', () => {
   });
 
   it('refuses anything but numbers, and touches nothing', () => {
-    for (const code of ['lpf("<4|00 800>")', 'lpf("4|00")', "s('b|d')", 'lpf(4| * 2)', 'lpf(4|00 500)', 'lpf(x|)']) {
+    for (const code of ['lpf("<4|00 800>")', "s('b|d')", 'lpf(4| * 2)', 'lpf(4|00 500)', 'lpf(x|)']) {
       const view = open(code);
       assert.deepEqual(setValue(view, valueAtCursor(view), 1), { ok: false, reason: 'read-only' });
       assert.equal(startDrag(view, valueAtCursor(view)), null);
@@ -197,6 +197,111 @@ describe('startDrag', () => {
       assert.equal(valueAtCursor(v)?.text, '5', marked);
     }
   });
+});
+
+it('keeps the quotes around a single number', () => {
+  const view = open('lpf("4|00")');
+  const drag = startDrag(view, valueAtCursor(view));
+  drag.move(500);
+  drag.move(-6);
+  drag.end();
+  assert.equal(text(view), 'lpf("-6")');
+  undo(view);
+  assert.equal(text(view), 'lpf("400")');
+});
+
+describe('setWord', () => {
+  it('replaces the word and keeps the quotes', () => {
+    for (const [before, after] of [['lpshape("si|ne")', 'lpshape("saw")'], ["lpshape( 'si|ne' )", "lpshape( 'saw' )"]]) {
+      const view = open(before);
+      const value = valueAtCursor(view);
+      assert.deepEqual(setWord(view, value, 'saw'), { ok: true });
+      assert.equal(text(view), after);
+      assert.deepEqual(setWord(view, value, 'tri'), { ok: false, reason: 'stale' });
+      undo(view);
+      assert.equal(text(view), before.replace('|', ''));
+    }
+  });
+  it('refuses patterns', () => {
+    const view = open('lpshape("<si|ne saw>")');
+    assert.deepEqual(setWord(view, valueAtCursor(view), 'saw'), { ok: false, reason: 'read-only' });
+  });
+});
+
+describe('adding a function', () => {
+  const lastCall = (view) => readChains(view.state)[0].calls.at(-1);
+
+  it('adds it once per drag, and undoes the whole addition', () => {
+    const view = open('$: s("bd").lpf(4|00) // x');
+    const drag = startAdd(view, lastCall(view), 'lpdepth');
+    assert.equal(text(view), '$: s("bd").lpf(400) // x');
+    drag.move(0.5);
+    drag.move(1 / 3);
+    assert.equal(text(view), '$: s("bd").lpf(400).lpdepth(0.333) // x');
+    drag.end();
+    assert.equal(undoDepth(view.state), 1);
+    undo(view);
+    assert.equal(text(view), '$: s("bd").lpf(400) // x');
+    redo(view);
+    assert.equal(text(view), '$: s("bd").lpf(400).lpdepth(0.333) // x');
+  });
+  it('leaves nothing behind when cancelled', () => {
+    const view = open('s("bd").lpf(4|00)');
+    const drag = startAdd(view, lastCall(view), 'lpdepth');
+    drag.move(0.5);
+    drag.cancel();
+    assert.equal(text(view), 's("bd").lpf(400)');
+    assert.equal(undoDepth(view.state), 0);
+  });
+  it('gives it its own line if the others have one', () => {
+    const view = open('$: s("bd")\n    .lpf(4|00)\n$: s("hh")');
+    addCall(view, lastCall(view), 'lpshape', '"saw"');
+    assert.equal(text(view), '$: s("bd")\n    .lpf(400)\n    .lpshape("saw")\n$: s("hh")');
+  });
+  it('keeps a comment with its own line', () => {
+    const view = open('s("bd")\n  .lpf(4|00) // warm');
+    addCall(view, lastCall(view), 'lpsync', 2);
+    assert.equal(text(view), 's("bd")\n  .lpf(400).lpsync(2) // warm');
+  });
+  it('refuses unfinished code and code that has moved', () => {
+    const unfinished = open('s("bd").lpf(4|00');
+    assert.equal(startAdd(unfinished, lastCall(unfinished), 'lpdepth'), null);
+    const view = open('s("bd").lpf(4|00)');
+    const call = lastCall(view);
+    insert(view, 0, '$: ');
+    assert.deepEqual(addCall(view, call, 'lpsync', 2), { ok: false, reason: 'stale' });
+  });
+  it('stops when someone types inside the addition', () => {
+    const view = open('s("bd").lpf(4|00)');
+    const drag = startAdd(view, lastCall(view), 'lpdepth');
+    drag.move(0.5);
+    insert(view, 26, '1');
+    const typed = text(view);
+    assert.deepEqual(drag.move(0.7), { ok: false, reason: 'stale' });
+    drag.end();
+    assert.equal(text(view), typed);
+  });
+});
+
+it('marks its own changes as live, and undoing and redoing them, but not typing', () => {
+  const seen = [];
+  const watch = EditorView.updateListener.of((u) => {
+    for (const tr of u.transactions) if (tr.docChanged) seen.push(isLiveChange(tr));
+  });
+  const view = open('lpf(4|00)', [watch]);
+  const run = (action) => {
+    seen.length = 0;
+    action();
+    return seen.length > 0 && (seen.every(Boolean) || (seen.some(Boolean) ? 'mixed' : false));
+  };
+  const drag = startDrag(view, valueAtCursor(view));
+  assert.equal(run(() => drag.move(500)), true);
+  assert.equal(run(() => drag.end()), true);
+  assert.equal(run(() => insert(view, 0, 'x.')), false);
+  assert.equal(run(() => undo(view)), false);
+  assert.equal(run(() => undo(view)), true);
+  assert.equal(run(() => redo(view)), true);
+  assert.equal(run(() => redo(view)), false);
 });
 
 describe('formatNumber', () => {

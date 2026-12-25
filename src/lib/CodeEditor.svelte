@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { createWorkbenchEditor } from './strudel.js';
 
-  let { initialCode, onReady, onState, onError } = $props();
+  let { initialCode, initialCursor, onReady, onEdit, onState, onError } = $props();
   let root;
 
   onMount(() => {
-    const editor = createWorkbenchEditor({ root, initialCode, onState, onError });
+    const editor = createWorkbenchEditor({ root, initialCode, initialCursor, onEdit, onState, onError });
     onReady(editor);
     return () => editor.destroy();
   });
