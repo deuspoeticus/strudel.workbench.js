@@ -28,6 +28,8 @@ const keyOf = (name) => (Object.hasOwn(CONTROLS, name) ? CONTROLS[name] : undefi
  * `params` holds one entry for each control in the code: `{ name, value,
  * editable, reason, text, source }`. `value` is undefined when the control
  * isn't one fixed value, and `reason` then says why: 'unfinished' or 'pattern'.
+ * `sound` is where that sound is in the code. Reading at `sound.from` gives the
+ * same sound again.
  */
 export function readFilterLfo(state, pos = state.selection.main.head) {
   let chains = readChains(state, pos);
@@ -35,7 +37,8 @@ export function readFilterLfo(state, pos = state.selection.main.head) {
   const index = chains.findIndex(({ calls }) => calls.some(({ fn }) => keyOf(fn.name) === 'cutoff'));
   if (index < 0) return null;
 
-  const reading = { params: {}, from: 0, last: null, envelope: false, elsewhere: false, tempo: readTempo(state) };
+  const { from, to } = chains[index];
+  const reading = { sound: { from, to }, params: {}, from: 0, last: null, envelope: false, elsewhere: false, tempo: readTempo(state) };
   for (const call of chains[index].calls) {
     const key = keyOf(call.fn.name);
     if (key) {
@@ -120,14 +123,15 @@ export function describeFilterLfo(reading) {
 /**
  * Turns edits from the lens into changes to the code.
  * `edit` takes what createLfoLens passes to `onEdit`. A whole drag is one undo step.
+ * `read` finds the filter to change. Without it, that is the one at the cursor.
  */
-export function createLfoEditor(view) {
+export function createLfoEditor(view, read = readFilterLfo) {
   let drag = null;
   return {
     edit({ key, value, phase }) {
       if (phase === 'start') {
         drag?.end();
-        const reading = readFilterLfo(view.state);
+        const reading = read(view.state);
         const source = reading?.params[key]?.source;
         const options = { decimals: DECIMALS };
         drag = reading && (source ? startDrag(view, source, options) : startAdd(view, reading.last, WRITE_AS[key], options));
@@ -139,7 +143,7 @@ export function createLfoEditor(view) {
     },
     /** One click, one undo step. */
     setShape(shape) {
-      const reading = readFilterLfo(view.state);
+      const reading = read(view.state);
       if (!reading) return;
       const { shape: param } = reading.params;
       if (!param) addCall(view, reading.last, WRITE_AS.shape, `"${shape}"`);

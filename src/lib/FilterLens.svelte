@@ -1,9 +1,11 @@
-<!-- The filter LFO of the sound the cursor is in. The drawing is in ../lens/lfo-lens.js. -->
+<!-- The filter LFO of the sound the cursor is in, or of the pinned one. The drawing is in ../lens/lfo-lens.js. -->
 <script>
   import { onMount, untrack } from 'svelte';
+  import { readPin } from '../focus/pins.js';
   import { createLfoEditor, describeFilterLfo, readFilterLfo } from '../lens/filter-lfo.js';
   import { createLfoLens, formatHz } from '../lens/lfo-lens.js';
   import { SHAPES, levels } from '../lens/lfo-model.js';
+  import Tile from './Tile.svelte';
 
   const ICONS = {
     tri: 'M1 13 9 3l8 10 8-10',
@@ -13,20 +15,29 @@
     square: 'M1 13V3h8v10h8V3h8',
   };
 
-  let { editor, revision } = $props();
+  let { id, editor, focus, onadd, onclose } = $props();
 
   let canvas;
   let lens = $state.raw(null);
   let byPitch = $state(false);
 
-  const edits = untrack(() => createLfoEditor(editor.view)); // there is one editor for the life of the page
-  const reading = $derived.by(() => {
-    revision; // CodeMirror's state is not a Svelte state, so this says when to read it again
-    return readFilterLfo(editor.view.state);
+  /** The filter this tile is about: at its pin if it has one, or else at the cursor. */
+  function read(state) {
+    const pin = readPin(state, id);
+    if (pin?.gone) return null;
+    return pin ? readFilterLfo(state, pin.from) : readFilterLfo(state);
+  }
+
+  const edits = untrack(() => createLfoEditor(editor.view, read)); // there is one editor for the life of the page
+  const reading = $derived(read(focus.code));
+  const pin = $derived(focus.pin(id));
+  const line = $derived(reading?.from ?? (pin && !pin.gone ? pin.from : null));
+  const shown = $derived.by(() => {
+    if (pin?.gone) return { stop: 'The pinned sound was deleted. Undo brings it back, or unpin this tile.' };
+    if (pin && !reading) return { stop: 'No filter can be read in the pinned sound right now. The wave comes back when the code is finished and has one.' };
+    return describeFilterLfo(reading);
   });
-  const shown = $derived(describeFilterLfo(reading));
   const lfo = $derived(shown.lfo);
-  const line = $derived(reading && editor.view.state.doc.lineAt(reading.from).number);
   const shapeLocked = $derived(!lfo || (!!reading.params.shape && !reading.params.shape.editable));
 
   const range = $derived.by(() => {
@@ -63,12 +74,11 @@
   $effect(() => lens?.update({ lfo: lfo ?? null, params: reading?.params ?? {} }));
 </script>
 
-<section class="lens" aria-label="Filter LFO">
-  <header>
-    <h2>Filter LFO{line ? `, line ${line}` : ''}</h2>
+<Tile {id} title="Filter LFO" {editor} {focus} sound={reading?.sound} {line} {onadd} {onclose}>
+  <p class="values">
     <span class="range">{range}</span>
     <span>{speed}</span>
-  </header>
+  </p>
 
   <div class="stage">
     <!-- The lens gives the canvas its label and its keys. -->
@@ -94,19 +104,10 @@
   </div>
 
   <p class="notes">{shown.notes?.join(' ') ?? ''}</p>
-</section>
+</Tile>
 
 <style>
-  .lens {
-    display: flex;
-    flex: 3 0 auto;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-bottom: 1px solid var(--ui-line);
-  }
-
-  header,
+  .values,
   .bar,
   .shapes {
     display: flex;
@@ -115,15 +116,11 @@
     gap: 6px 12px;
   }
 
-  header {
+  .values {
+    min-height: 26px;
+    margin: 0;
     color: var(--ui-muted);
     font-variant-numeric: tabular-nums;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
   }
 
   .range {
@@ -133,7 +130,7 @@
 
   .stage {
     position: relative;
-    flex: 1 0 280px;
+    flex: 1 0 240px;
   }
 
   canvas {

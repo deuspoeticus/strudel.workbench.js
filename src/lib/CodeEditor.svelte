@@ -12,7 +12,7 @@
   });
 </script>
 
-<div class="editor" bind:this={root}></div>
+<div class="editor" data-tile bind:this={root}></div>
 
 <style>
   .editor {

@@ -4,9 +4,13 @@ An open-source app for seeing and shaping sound in [Strudel](https://strudel.cc)
 Code sits on one side and visual controls on the other. The full plan is in
 [docs/plan.md](docs/plan.md).
 
-This is milestone 2: put the cursor on a sound with a filter, such as
+This is milestone 3. Put the cursor on a sound with a filter, such as
 `.lpf(600)`, and its LFO appears as a wave. Drag the wave and the code and the
 sound change. Edit the code and the wave changes.
+
+Every tile follows the cursor. Pin one to keep it on its sound while you work on
+another, so two filters can be side by side. The function and value under the
+cursor are marked in the code, and pinned sounds have a bar beside their lines.
 
 ## Run it
 
@@ -53,6 +57,12 @@ the first) and commit the result. The LFO page shares its wave with the app, in
 | Change the filter LFO | Drag an orange handle | Focus the wave, then left and right to choose, up and down to change |
 | Speeds in between | Hold Shift while dragging Speed | |
 | Cancel a drag | | Escape |
+| Next tile, tile before | Click it | F6, Shift+F6 |
+| Pin a tile to its sound, or let it follow the cursor again | Pin | P, in a tile |
+| Add a tile | Add tile | N, in a tile |
+| Close a tile | Close | X, in a tile |
+| Go to the code a tile shows | Click its track and line | |
+| Back to the code | | Escape, in a tile |
 | Resize the split | Drag the divider | Focus the divider, then arrow keys, Home or End |
 
 Only Strudel's built-in synths are loaded. For drum samples, add a line such as
@@ -64,8 +74,11 @@ network connection).
 - `src/code/`: finds and changes values in the code ([README](src/code/README.md))
 - `src/lens/`: the filter LFO lens. `lfo-model.js` is Strudel's LFO as maths,
   `lfo-lens.js` draws it, `filter-lfo.js` links it to the code
+- `src/focus/`: pins, which move along with edits, and the marks in the code
 - `src/playback/`: decides when a drag runs the code again, and which code
 - `src/lib/strudel.js`: all contact with Strudel, in plain JavaScript
+- `src/lib/focus.svelte.js`: the shared focus that every tile reads
+- `src/lib/Tile.svelte`: the frame of a tile, with its title, pin and keys
 - `src/lib/FilterLens.svelte`: the lens and its buttons
 - `src/lib/CodeEditor.svelte`: mounts the editor
 - `src/lib/VisualPanel.svelte`: the panel with the lens, and Strudel's own visuals below it
@@ -87,7 +100,10 @@ These are guesses, easy to change:
 - dragging something the code doesn't have yet adds it, such as `.lpdepth(0.4)`
 - a note that is already sounding keeps its LFO; the next note has the new one
 - Strudel's own visuals, such as `.pianoroll()`, draw in the visual panel
-- code and split position are not saved between visits
+- F6 and single letters for tiles, chosen to stay clear of Strudel's own keys
+- a new tile follows the cursor, and tiles are stacked and scroll
+- a pin whose sound is deleted waits, and comes back with undo
+- code, tiles and split position are not saved between visits
 
 ## Tests
 
@@ -96,8 +112,8 @@ npm test
 CHROME=/path/to/chrome npm run test:browser
 ```
 
-The second one plays the built app in Chromium and checks the notes Strudel
-starts while the wave is dragged. `prototypes/lfo-lens` has another one, which
+The second one opens the built app in Chromium. It checks tiles, pins and keys,
+then plays and checks the notes Strudel starts while the wave is dragged. `prototypes/lfo-lens` has another one, which
 compares `lfo-model.js` with Strudel's real LFO.
 
 ## Updating Strudel

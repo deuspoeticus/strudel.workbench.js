@@ -1,9 +1,31 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { removePin } from '../focus/pins.js';
   import FilterLens from './FilterLens.svelte';
+  import FocusBar from './FocusBar.svelte';
+  import { focusTile } from './tiles.js';
 
-  let { editor, revision } = $props();
+  let { editor, focus } = $props();
+  let panel;
   let canvas;
+  let tiles = $state([1]); // their ids, from top to bottom
+  let lastId = 1;
+
+  const goToTile = (id) => focusTile(panel.querySelector(`[data-tile="${id}"]`));
+
+  async function add() {
+    tiles.push(++lastId);
+    await tick();
+    goToTile(lastId);
+  }
+
+  async function close(id) {
+    const index = tiles.indexOf(id);
+    tiles.splice(index, 1);
+    removePin(editor.view, id);
+    await tick();
+    goToTile(tiles[Math.min(index, tiles.length - 1)]);
+  }
 
   onMount(() => {
     const observer = new ResizeObserver(() => {
@@ -15,9 +37,12 @@
   });
 </script>
 
-<section aria-label="Visual panel">
+<section aria-label="Visual panel" bind:this={panel}>
   {#if editor}
-    <FilterLens {editor} {revision} />
+    <FocusBar {focus} onadd={add} />
+    {#each tiles as id (id)}
+      <FilterLens {id} {editor} {focus} onadd={add} onclose={tiles.length > 1 ? () => close(id) : undefined} />
+    {/each}
   {/if}
   <!--
     Strudel's own visuals, such as .pianoroll(), draw on the canvas with this id.
@@ -32,6 +57,7 @@
     flex-direction: column;
     height: 100%;
     overflow: auto;
+    scroll-padding-top: 48px; /* the bar at the top */
     background: var(--ui-panel);
   }
 

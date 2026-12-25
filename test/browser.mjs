@@ -2,18 +2,7 @@
 // the wave and the notes that Strudel starts. Real time, about half a minute.
 //   npm run test:browser          (CHROME=/path/to/chrome to choose the browser)
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
-import { preview } from 'vite';
-
-const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
-const browser = await chromium.launch({
-  ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
-  args: ['--autoplay-policy=no-user-gesture-required'],
-});
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
-const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+import { code, drag, finish, handle, lens, page, setCode, shot, wait } from './app-page.mjs';
 
 // Write down every filter LFO that Strudel starts, and listen to the output.
 await page.addInitScript(() => {
@@ -41,62 +30,16 @@ await page.addInitScript(() => {
     return Math.max(...data.map(Math.abs));
   };
 });
-await page.goto(server.resolvedUrls.local[0]);
+await page.reload();
 
-const lens = page.locator('.lens canvas');
 const status = page.locator('header [role=status]');
-const code = () => page.evaluate(() => document.querySelector('.cm-content').cmTile.view.state.doc.toString());
-const setCode = (text, cursor = 0) =>
-  page.evaluate(([insert, anchor]) => {
-    const { view } = document.querySelector('.cm-content').cmTile;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, selection: { anchor }, userEvent: 'input' });
-  }, [text, cursor]);
 const pixels = () => lens.evaluate((c) => c.toDataURL());
 const lfosSince = (time) => page.evaluate((t) => window.lfos.filter((l) => l.at > t), time);
 const now = () => page.evaluate(() => performance.now());
-const wait = (ms) => page.waitForTimeout(ms);
-const shot = async (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
-
-/** Orange handles, found by their colour: [x, y] from the left top of the page. */
-async function handle(nth, axis = 'y') {
-  const spots = await lens.evaluate((c) => {
-    const { width, height } = c;
-    const { data } = c.getContext('2d').getImageData(0, 0, width, height);
-    const seen = new Uint8Array(width * height);
-    const orange = (i) => data[i * 4] > 240 && data[i * 4 + 1] > 90 && data[i * 4 + 1] < 125 && data[i * 4 + 2] < 60;
-    const found = [];
-    for (let i = 0; i < seen.length; i++) {
-      if (seen[i] || !orange(i)) continue;
-      const todo = [i];
-      seen[i] = 1;
-      let n = 0, x = 0, y = 0;
-      while (todo.length) {
-        const j = todo.pop();
-        n++; x += j % width; y += Math.floor(j / width);
-        for (const k of [j - 1, j + 1, j - width, j + width]) if (k >= 0 && k < seen.length && !seen[k] && orange(k)) { seen[k] = 1; todo.push(k); }
-      }
-      if (n > 200) found.push([x / n / devicePixelRatio, y / n / devicePixelRatio]);
-    }
-    return found;
-  });
-  const box = await lens.boundingBox();
-  spots.sort((a, b) => (axis === 'y' ? a[0] - b[0] : b[1] - a[1]));
-  assert.ok(spots[nth], `handle ${nth} is on screen`);
-  return [box.x + spots[nth][0], box.y + spots[nth][1]];
-}
-async function drag([x, y], dx, dy, { ms = 0, release = true } = {}) {
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 30; i++) {
-    await page.mouse.move(x + (dx * i) / 30, y + (dy * i) / 30);
-    if (ms) await wait(ms / 30);
-  }
-  if (release) await page.mouse.up();
-}
 
 // ---- The lens follows the cursor ----
 const start = await code();
-await page.waitForFunction(() => document.querySelector('.lens h2').textContent.includes('line 5'));
+await page.waitForFunction(() => document.querySelector('section.tile .place').textContent.includes('line 5'));
 await shot('start');
 await setCode(start, 0);
 await page.getByText('Put the cursor on a sound').waitFor();
@@ -211,9 +154,6 @@ await page.mouse.up();
 await wait(600);
 assert.equal(await status.textContent(), 'Stopped');
 
-assert.deepEqual(errors, []);
-console.log('app checks passed');
 await page.setViewportSize({ width: 700, height: 600 });
 await shot('small');
-await browser.close();
-await server.close();
+await finish('lens checks passed');
