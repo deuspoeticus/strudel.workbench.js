@@ -125,4 +125,17 @@
     background: var(--ui-wash);
     color: var(--ui-text);
   }
+
+  @media (max-width: 540px), (max-height: 500px) {
+    .tile {
+      gap: 4px;
+      padding: 6px 8px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .actions button {
+      min-width: 64px;
+    }
+  }
 </style>

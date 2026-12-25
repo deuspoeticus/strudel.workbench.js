@@ -7,6 +7,7 @@ import { cutoffAtCycle, levels } from '../lens/lfo-model.js';
 const TURN = 2 * Math.PI;
 const GAP = 3; // between rings, in px
 const REACH = 5; // how far from an arc a click still counts, in px
+const FINGER_REACH = 14;
 const DENSE = 48; // waves in one turn, from where they are drawn as a band
 const clamp = (n, a, b) => Math.min(Math.max(n, a), b);
 
@@ -173,7 +174,7 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
   }
 
   /** What is at a place on the page: a note, or else a wave, or else the ring. */
-  function hit({ clientX, clientY }) {
+  function hit({ clientX, clientY, pointerType }) {
     const box = canvas.getBoundingClientRect();
     const x = clientX - box.left - W / 2;
     const y = clientY - box.top - H / 2;
@@ -183,7 +184,7 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
     if (ring < 0) return null;
 
     let best = null;
-    let nearest = REACH;
+    let nearest = pointerType === 'touch' ? FINGER_REACH : REACH;
     for (const note of state.notes[ring] ?? []) {
       const [low, high] = noteRadii(ring, note);
       const across = Math.max(low - r, r - high, 0);
@@ -208,7 +209,13 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
   const listeners = {
     click(event) {
       const target = hit(event);
-      if (target) onPick(target);
+      if (!target) return;
+      onPick(target);
+      if (event.pointerType !== 'touch') return;
+      // A finger can't hover, so say and mark what it hit
+      keyed = { ring: target.ring, index: (state.notes[target.ring] ?? []).indexOf(target.note) };
+      onHover(target);
+      draw();
     },
     pointermove(event) {
       if (event.pointerType === 'touch') return;

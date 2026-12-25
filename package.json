@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
-    "test:browser": "vite build && node test/focus.browser.mjs && node test/radial.browser.mjs && node test/browser.mjs"
+    "test:browser": "vite build && node test/focus.browser.mjs && node test/radial.browser.mjs && node test/phone.browser.mjs --phone && node test/browser.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

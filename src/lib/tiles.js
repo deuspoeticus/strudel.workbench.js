@@ -1,6 +1,7 @@
 // Moving the keyboard between tiles. A tile is any element with `data-tile`.
 
-const allTiles = () => [...document.querySelectorAll('[data-tile]')];
+const allTiles = () => 
+  [...document.querySelectorAll('[data-tile]')].filter((tile) => tile.getClientRects().length); // some are hidden on a small screen;
 
 /** Goes to the part of the tile that takes keys, or to the tile itself. */
 export function focusTile(tile) {

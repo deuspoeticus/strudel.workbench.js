@@ -24,7 +24,25 @@ body,
 
 body {
   overflow: hidden;
+  overscroll-behavior: none; /* no pull to refresh, which would lose the code */
   background: var(--ui-bg);
   color: var(--ui-text);
   font: 14px/1.4 system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+canvas {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Big enough for a finger */
+@media (pointer: coarse) {
+  button {
+    min-height: 40px;
+    touch-action: manipulation; /* two quick taps don't zoom */
+  }
 }

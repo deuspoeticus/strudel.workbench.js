@@ -2,16 +2,18 @@
 <script>
   import { createRadialView } from '../radial/radial-view.js';
   import { readNotes, readRings } from '../radial/rings.js';
+  import { compact, touch } from './screen.svelte.js';
 
   let { editor, focus, score, playback } = $props();
 
   let canvas = $state.raw(null);
   let view = $state.raw(null);
-  let open = $state(true);
+  let wanted = $state(true);
+  const open = $derived(wanted || compact.current); // there, it has a tab of its own
   let cycle = $state(0); // the one on show
   let under = $state.raw(null); // what the mouse or the keys are on
 
-  const lineOf = (position) => focus.code.doc.lineAt(position).number;
+  const lineOf = (position) => focus.code.doc.lineAt(Math.min(position, focus.code.doc.length)).number;
   const rings = $derived(focus.code ? readRings(focus.code) : []);
   const notes = $derived(focus.code && score ? readNotes(focus.code, score, cycle, rings) : []);
   const cursor = $derived(focus.code?.selection.main ?? null);
@@ -29,7 +31,7 @@
     if (!rings.length) return 'Write a track, such as $: note("c2*4"), to see its ring.';
     if (!score) return 'Loading the notes';
     if (playback.isDirty) return `${playback.started ? 'Press Update' : 'Press Play'} to see the notes of your edits.`;
-    return 'One turn is one cycle. Click an arc to go to its code.';
+    return `One turn is one cycle. ${touch.current ? 'Tap' : 'Click'} an arc to go to its code.`;
   });
 
   function go({ ring, note, wave }) {
@@ -89,7 +91,9 @@
   <header>
     <h2>Tracks</h2>
     <p>{open ? said || hint : ''}</p>
-    <button aria-expanded={open} onclick={() => (open = !open)}>{open ? 'Hide' : 'Show'}</button>
+    {#if !compact.current}
+      <button aria-expanded={open} onclick={() => (wanted = !wanted)}>{open ? 'Hide' : 'Show'}</button>
+    {/if}
   </header>
   {#if open}
     <div class="body">
@@ -232,5 +236,44 @@
   .this {
     stroke: var(--ui-text);
     stroke-width: 2.5;
+  }
+
+  @media (max-width: 540px), (max-height: 500px) {
+    .radial {
+      padding: 8px;
+    }
+
+    header p {
+      white-space: normal;
+    }
+
+    .body {
+      gap: 8px;
+    }
+
+    canvas {
+      flex-basis: 0;
+      height: 230px;
+    }
+
+    ol {
+      flex: 0 0 124px;
+      max-height: 230px;
+    }
+
+    li button {
+      flex-wrap: wrap;
+      gap: 0 8px;
+      padding: 4px;
+    }
+
+    .title {
+      flex-basis: calc(100% - 28px); /* the line goes below it */
+    }
+
+    .line {
+      margin-left: 28px;
+      font-size: 12px;
+    }
   }
 </style>

@@ -1,8 +1,10 @@
 <script>
+  import { redoDepth, undoDepth } from '@codemirror/commands';
   import CodeEditor from './lib/CodeEditor.svelte';
   import SplitPane from './lib/SplitPane.svelte';
   import VisualPanel from './lib/VisualPanel.svelte';
   import { Focus } from './lib/focus.svelte.js';
+  import { compact, fitVisible, touch } from './lib/screen.svelte.js';
   import { starterCode, starterCursor } from './lib/starter-code.js';
   import { stepTile } from './lib/tiles.js';
 
@@ -16,7 +18,8 @@
   let status = $derived.by(() => {
     if (playback.pending) return 'Loading';
     if (!playback.started) return 'Stopped';
-    return playback.isDirty ? 'Playing, with edits not applied yet' : 'Playing';
+    if (!playback.isDirty) return 'Playing';
+    return compact.current ? 'Edits not applied' : 'Playing, with edits not applied yet';
   });
 
   /** The editor handles its own keys. These make the same ones work on a lens or a button. */
@@ -40,7 +43,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="app">
+<div class="app" {@attach fitVisible}>
   <header>
     <h1>Strudel workbench</h1>
     <button
@@ -57,8 +60,34 @@
     >
       Stop
     </button>
+    {#if compact.current || touch.current}
+      <!-- Holding on to the press keeps the keyboard open while typing. -->
+      <button
+        class="icon"
+        aria-label="Undo"
+        disabled={!focus.code || !undoDepth(focus.code)}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => editor.undo()}
+      >
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M7 3 3 7l4 4M3 7h8a5 5 0 0 1 0 10H7" /></svg>
+      </button>
+      <button
+        class="icon"
+        aria-label="Redo"
+        disabled={!focus.code || !redoDepth(focus.code)}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => editor.redo()}
+      >
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m13 3 4 4-4 4M17 7H9a5 5 0 0 0 0 10h4" /></svg>
+      </button>
+    {/if}
     <span role="status">{status}</span>
-    <nav aria-label="Test pages">
+    {#if compact.current}
+      <button class="icon" popovertarget="links" aria-label="More">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+      </button>
+    {/if}
+    <nav id="links" aria-label="Test pages" popover={compact.current ? 'auto' : undefined}>
       <a href="./live-drag-test/index.html">Live drag test</a>
       <a href="./lfo-lens/index.html">LFO lens</a>
       <a href="https://github.com/deuspoeticus/strudel.workbench.js">Source</a>
@@ -91,6 +120,8 @@
 
 <style>
   .app {
+    position: fixed;
+    inset: 0 0 auto;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -115,6 +146,21 @@
     min-width: 72px;
     padding: 4px 12px;
     font: inherit;
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    min-width: 40px;
+    padding: 4px;
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   [role='status'] {
@@ -144,5 +190,66 @@
     border-top: 1px solid var(--ui-line);
     color: var(--ui-error);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 540px), (max-height: 500px) {
+    header {
+      flex-wrap: nowrap;
+      gap: 6px;
+      padding: 6px 8px;
+    }
+
+    h1 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    button {
+      min-width: 64px;
+      padding: 4px 8px;
+    }
+
+    .icon {
+      min-width: 40px;
+      padding: 4px;
+    }
+
+    [role='status'] {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      font-size: 12px;
+    }
+
+    nav {
+      inset: 52px 8px auto auto;
+      margin: 0;
+      padding: 4px 0;
+      border: 1px solid var(--ui-line);
+      border-radius: 4px;
+      background: var(--ui-panel);
+    }
+
+    nav:popover-open {
+      display: block;
+    }
+
+    nav:not(:popover-open) {
+      display: none;
+    }
+
+    nav a {
+      display: block;
+      padding: 12px 16px;
+      color: var(--ui-text);
+    }
+  }
+
+  /* No room for it: Play, Update and Stop say the same. Screen readers still get it. */
+  @media (max-width: 370px) {
+    [role='status'] {
+      clip-path: inset(50%);
+    }
   }
 </style>

@@ -1,6 +1,7 @@
-// Opens the built app in Chromium, with what the browser tests share.
+// Opens the built app in Chromium, with what the browser tests share. With
+// `--phone` it is the size of a phone, and has touch.
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, devices } from 'playwright-core';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
@@ -8,7 +9,9 @@ const browser = await chromium.launch({
   ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
   args: ['--autoplay-policy=no-user-gesture-required'],
 });
-export const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+export const page = await browser.newPage(
+  process.argv.includes('--phone') ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
+);
 export const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

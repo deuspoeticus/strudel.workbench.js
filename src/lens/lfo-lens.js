@@ -216,7 +216,7 @@ export function createLfoLens(canvas, { onEdit, colors }) {
       canvas.focus({ preventScroll: true });
       canvas.setPointerCapture(e.pointerId);
       // The handle is worked out once, from the values at the start, so a drag never chases itself
-      drag = { id: h.id, key: h.key, handle: h, dx: h.x - p[0], dy: h.y - p[1], moved: false };
+      drag = { pointer: e.pointerId, id: h.id, key: h.key, handle: h, dx: h.x - p[0], dy: h.y - p[1], moved: false };
       picked = h.id;
       draw();
     },
@@ -228,14 +228,15 @@ export function createLfoLens(canvas, { onEdit, colors }) {
         if (hover !== (h?.id ?? null)) { hover = h?.id ?? null; draw(); }
         return;
       }
+      if (e.pointerId !== drag.pointer) return; // another finger
       const value = drag.handle.value(p[0] + drag.dx, p[1] + drag.dy, e.shiftKey) + 0;
       if (!Number.isFinite(value) || value === drag.last) return;
       const phase = drag.moved ? 'move' : 'start';
       drag.moved = true; drag.last = value;
       onEdit({ key: drag.key, value, phase });
     },
-    pointerup: () => finish('end'),
-    pointercancel: () => finish('cancel'),
+    pointerup: (e) => { if (e.pointerId === drag?.pointer) finish('end'); },
+    pointercancel: (e) => { if (e.pointerId === drag?.pointer) finish('cancel'); },
     pointerleave: () => { if (!drag && hover) { hover = null; draw(); } },
     keydown(e) {
       if (e.key === 'Escape' && drag) { e.preventDefault(); return finish('cancel'); }
