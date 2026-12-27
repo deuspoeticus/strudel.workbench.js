@@ -1,6 +1,7 @@
 <script>
   import { redoDepth, undoDepth } from '@codemirror/commands';
   import CodeEditor from './lib/CodeEditor.svelte';
+  import KeyHints from './lib/KeyHints.svelte';
   import SplitPane from './lib/SplitPane.svelte';
   import VisualPanel from './lib/VisualPanel.svelte';
   import { Focus } from './lib/focus.svelte.js';
@@ -47,6 +48,7 @@
   <header>
     <h1>Strudel workbench</h1>
     <button
+      class={{ waiting: playback.started && playback.isDirty }}
       onclick={() => editor.play()}
       disabled={!editor || playback.pending}
       title="Ctrl+Enter"
@@ -69,7 +71,7 @@
         onmousedown={(event) => event.preventDefault()}
         onclick={() => editor.undo()}
       >
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M7 3 3 7l4 4M3 7h8a5 5 0 0 1 0 10H7" /></svg>
+        <svg viewBox="0 0 12 12" width="18" height="18" aria-hidden="true"><path d="M3 1h1v1h-1zM2 2h2v1h-2zM1 3h8v1h-8zM2 4h2v1h-2zM3 5h1v1h-1zM9 4h1v1h-1zM10 5h1v4h-1zM9 9h1v1h-1zM4 10h5v1h-5z" /></svg>
       </button>
       <button
         class="icon"
@@ -78,13 +80,13 @@
         onmousedown={(event) => event.preventDefault()}
         onclick={() => editor.redo()}
       >
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m13 3 4 4-4 4M17 7H9a5 5 0 0 0 0 10h4" /></svg>
+        <svg viewBox="0 0 12 12" width="18" height="18" aria-hidden="true"><path d="M8 1h1v1h-1zM8 2h2v1h-2zM3 3h8v1h-8zM8 4h2v1h-2zM8 5h1v1h-1zM2 4h1v1h-1zM1 5h1v4h-1zM2 9h1v1h-1zM3 10h5v1h-5z" /></svg>
       </button>
     {/if}
-    <span role="status">{status}</span>
+    <span role="status" class={{ started: playback.started }}>{status}</span>
     {#if compact.current}
       <button class="icon" popovertarget="links" aria-label="More">
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+        <svg viewBox="0 0 12 12" width="18" height="18" aria-hidden="true"><path d="M1 2h10v1h-10zM1 5h10v1h-10zM1 8h10v1h-10z" /></svg>
       </button>
     {/if}
     <nav id="links" aria-label="Test pages" popover={compact.current ? 'auto' : undefined}>
@@ -114,7 +116,10 @@
   </main>
 
   {#if error}
-    <p class="error" role="alert">{error}</p>
+    <p class="error" role="alert"><b>Error</b>{error}</p>
+  {/if}
+  {#if !compact.current && !touch.current}
+    <KeyHints />
   {/if}
 </div>
 
@@ -133,48 +138,65 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border-bottom: 1px solid var(--ui-line);
+    border-bottom: var(--px) solid var(--ui-line);
   }
 
   h1 {
-    margin: 0 8px 0 0;
-    font-size: 14px;
-    font-weight: 600;
+    margin-right: 1ch;
   }
 
-  button {
-    min-width: 72px;
-    padding: 4px 12px;
-    font: inherit;
+  header button {
+    min-width: 8ch;
   }
 
-  .icon {
+  /* What is typed is not heard yet, and this button is how to hear it. */
+  .waiting {
+    border-color: var(--ui-text);
+    background: var(--ui-text);
+    color: var(--ui-bg);
+  }
+
+  .waiting:hover {
+    background: var(--ui-muted);
+  }
+
+  header .icon {
     display: grid;
     place-items: center;
     min-width: 40px;
     padding: 4px;
   }
 
-  path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  [role='status'] {
+    margin-left: 1ch;
+    color: var(--ui-muted);
   }
 
-  [role='status'] {
-    color: var(--ui-muted);
+  /* A square for stopped and a triangle for playing, as on a tape deck */
+  [role='status']::before {
+    content: '';
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 1ch;
+    background: currentColor;
+  }
+
+  .started {
+    color: var(--ui-text);
+  }
+
+  .started::before {
+    clip-path: polygon(
+      0 0, 25% 0, 25% 12.5%, 50% 12.5%, 50% 25%, 75% 25%, 75% 37.5%, 100% 37.5%,
+      100% 62.5%, 75% 62.5%, 75% 75%, 50% 75%, 50% 87.5%, 25% 87.5%, 25% 100%, 0 100%
+    );
   }
 
   nav {
     display: flex;
-    gap: 16px;
+    gap: 2ch;
     margin-left: auto;
-  }
-
-  a {
-    color: var(--ui-muted);
   }
 
   main {
@@ -187,10 +209,18 @@
     max-height: 30%;
     overflow: auto;
     padding: 8px 12px;
-    border-top: 1px solid var(--ui-line);
+    border-top: var(--px) solid var(--ui-error);
     color: var(--ui-error);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .error b {
+    margin-right: 1ch;
+    padding: 0 1ch;
+    background: var(--ui-error);
+    color: var(--ui-bg);
+    font-weight: inherit;
   }
 
   @media (max-width: 540px), (max-height: 500px) {
@@ -205,30 +235,33 @@
       clip-path: inset(50%);
     }
 
-    button {
-      min-width: 64px;
-      padding: 4px 8px;
+    header button {
+      min-width: 0;
     }
 
-    .icon {
+    header .icon {
       min-width: 40px;
-      padding: 4px;
     }
 
     [role='status'] {
       flex: 1;
       min-width: 0;
+      margin: 0;
       overflow: hidden;
-      font-size: 12px;
+      font-size: 11px;
+      line-height: 14px;
+    }
+
+    [role='status']::before {
+      display: none;
     }
 
     nav {
       inset: 52px 8px auto auto;
       margin: 0;
-      padding: 4px 0;
-      border: 1px solid var(--ui-line);
-      border-radius: 4px;
-      background: var(--ui-panel);
+      padding: 0;
+      border: var(--px) solid var(--ui-text);
+      background: var(--ui-bg);
     }
 
     nav:popover-open {

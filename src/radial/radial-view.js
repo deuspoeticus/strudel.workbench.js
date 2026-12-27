@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Draws the rings in Canvas 2D, and says which one was clicked. One turn is one
+// Draws the rings as square dots in Canvas 2D, and says which one was clicked. One turn is one
 // cycle, clockwise from the top. It holds no musical data: update() tells it
 // what the code says.
+import { dotSize } from '../lens/dots.js';
 import { cutoffAtCycle, levels } from '../lens/lfo-model.js';
 
 const TURN = 2 * Math.PI;
@@ -9,6 +10,8 @@ const GAP = 3; // between rings, in px
 const REACH = 5; // how far from an arc a click still counts, in px
 const FINGER_REACH = 14;
 const DENSE = 48; // waves in one turn, from where they are drawn as a band
+const STEPS = 1440; // in one turn, for the shape of a wave
+const THIN = 40; // px of a ring, below which its notes are finer and the dots smaller
 const clamp = (n, a, b) => Math.min(Math.max(n, a), b);
 
 /**
@@ -16,7 +19,7 @@ const clamp = (n, a, b) => Math.min(Math.max(n, a), b);
  * @param {object} options
  * @param {(target: { ring: number, note?: object, wave?: object }) => void} options.onPick a click, or Enter
  * @param {(target: object | null) => void} options.onHover the same under the mouse or the arrow keys
- * @param {() => Record<string, string>} options.colors  ink, dim, line, fill, accent, ground
+ * @param {() => Record<string, string>} options.colors  ink, dim, line, fill, accent
  */
 export function createRadialView(canvas, { onPick, onHover, colors }) {
   const ctx = canvas.getContext('2d');
@@ -44,7 +47,9 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
   function noteRadii(ring, { lane, lanes }) {
     const [low, high] = shape(ring).notes;
     const room = (high - low) * 0.84;
-    const thick = Math.min(room, clamp(room / lanes, 4, room / 2));
+    const whole = shape(ring);
+    const least = whole.high - whole.low < THIN ? 4 : 6;
+    const thick = Math.min(room, clamp(room / lanes, least, room / 2));
     const from = low + (high - low) * 0.08 + (lanes > 1 ? ((room - thick) * lane) / (lanes - 1) : (room - thick) / 2);
     return [from, from + thick];
   }
@@ -58,41 +63,51 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
     return low + (high - low) * (0.12 + 0.76 * level);
   }
 
-  function ringPath(low, high, from = 0, to = 1) {
-    ctx.beginPath();
-    ctx.arc(0, 0, high, angle(from), angle(to));
-    ctx.arc(0, 0, low, angle(to), angle(from), true);
-    ctx.closePath();
-  }
-
-  function drawWave(ring, wave, cycle) {
-    const { perCycle } = wave.lfo;
+  /** The radius of a filter LFO's line at every step of the turn, or the band it fills. */
+  function waveLine(ring, wave, cycle) {
     const [low, high] = shape(ring).wave;
-    if (perCycle > DENSE) {
-      ringPath(low + (high - low) * 0.12, high - (high - low) * 0.12);
-      ctx.fillStyle = c.fill;
-      return ctx.fill();
+    if (wave.lfo.perCycle > DENSE) {
+      const edge = (high - low) * 0.12;
+      return { band: [low + edge, high - edge] };
     }
-    const steps = Math.ceil(clamp(perCycle * 32, 360, 1440));
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      // Just short of the end, where the next cycle's wave may begin with a jump
-      const part = Math.min(i / steps, 1 - 1e-6);
-      const r = waveRadius(ring, wave, cycle + part);
-      ctx.lineTo(Math.cos(angle(part)) * r, Math.sin(angle(part)) * r);
-    }
-    ctx.strokeStyle = c.ink;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.arc(0, 0, low, angle(1), angle(0), true);
-    ctx.closePath();
-    ctx.fillStyle = c.fill;
-    ctx.fill();
+    // Just short of the end, where the next cycle's wave may begin with a jump
+    const radii = Array.from({ length: STEPS + 1 }, (_, i) => waveRadius(ring, wave, cycle + Math.min(i / STEPS, 1 - 1e-6)));
+    return { radii };
   }
 
   const isMarked = ({ place }) => !!place && !!state.cursor && place.from <= state.cursor.to && place.to >= state.cursor.from;
   const isKeyed = (ring, index) => document.activeElement === canvas && keyed?.ring === ring && keyed.index === index;
+
+  // The dots: a small picture, one pixel for each, that is shown enlarged.
+  const picture = document.createElement('canvas');
+  const paint = picture.getContext('2d');
+  let lines = null; // from `waveLine`, for every ring
+  let grid = null; // { size, data, colors, radius, part } for the current size of the canvas
+
+  function makeGrid(dpr, dot) {
+    const size = 2 * Math.floor(Math.min(canvas.width, canvas.height) / dot / 2);
+    if (grid?.size === size && grid.dot === dot) return;
+    picture.width = picture.height = size;
+    const data = paint.createImageData(size, size);
+    grid = { size, dot, data, colors: new Uint32Array(data.data.buffer), radius: new Float32Array(size * size), part: new Float32Array(size * size) };
+    for (let i = 0; i < size * size; i++) {
+      const x = (((i % size) + 0.5 - size / 2) * dot) / dpr;
+      const y = ((Math.floor(i / size) + 0.5 - size / 2) * dot) / dpr;
+      grid.radius[i] = Math.hypot(x, y);
+      grid.part[i] = (Math.atan2(y, x) / TURN + 1.25) % 1;
+    }
+  }
+
+  /** A CSS colour as one number, the way the picture stores it. */
+  const packed = new Map();
+  function pack(color) {
+    if (!packed.has(color)) {
+      paint.fillStyle = color;
+      paint.fillRect(0, 0, 1, 1);
+      packed.set(color, new Uint32Array(paint.getImageData(0, 0, 1, 1).data.buffer)[0]);
+    }
+    return packed.get(color);
+  }
 
   function draw() {
     const dpr = globalThis.devicePixelRatio || 1;
@@ -103,74 +118,89 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!state.rings.length) return;
-    ctx.translate(W / 2, H / 2);
+
+    const { low: lowest, high: ringTop } = shape(0);
+    makeGrid(dpr, dotSize() * (ringTop - lowest < THIN ? 1 : 2));
+    const { size, dot, colors: dots, radius, part } = grid;
+    const wide = dot / dpr; // one dot in CSS pixels
+    const [ink, dim, line, fill, accent] = [c.ink, c.dim, c.line, c.fill, c.accent].map(pack);
     const cycle = Math.floor(time);
-
-    for (const [ring, { waves }] of state.rings.entries()) {
-      const { low, high } = shape(ring);
-      ringPath(low, high);
-      ctx.fillStyle = c.line;
-      ctx.globalAlpha = hover?.ring === ring ? 0.6 : 0.35;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      for (const wave of waves) drawWave(ring, wave, cycle);
-    }
-
-    // Quarters of the cycle
-    const last = shape(state.rings.length - 1).low;
     const first = shape(0).high;
-    ctx.strokeStyle = c.ground;
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = [Math.cos(angle(i / 4)), Math.sin(angle(i / 4))];
-      ctx.beginPath();
-      ctx.moveTo(x * last, y * last);
-      ctx.lineTo(x * first, y * first);
-      ctx.stroke();
-    }
+    const last = shape(state.rings.length - 1).low;
 
-    for (const [ring, notes] of state.notes.entries()) {
-      if (!state.rings[ring]) continue;
-      for (const [index, note] of notes.entries()) {
+    // The waves only change with the code, the cycle or the size, and not with the playhead
+    const key = `${cycle} ${W} ${H}`;
+    if (lines?.key !== key) lines = { key, rings: state.rings.map(({ waves }, ring) => waves.map((wave) => waveLine(ring, wave, cycle))) };
+
+    const rings = state.rings.map((_, ring) => ({
+      ...shape(ring),
+      ground: hover?.ring === ring ? fill : line,
+      edge: isKeyed(ring, -1) ? ink : ring === state.focused ? accent : 0,
+      waves: lines.rings[ring],
+      notes: (state.notes[ring] ?? []).map((note, index) => {
         const [low, high] = noteRadii(ring, note);
-        // A little shorter than the note, so that repeated notes stay apart
-        const gap = Math.min(1.5 / high / TURN, (note.to - note.from) / 4);
-        ringPath(low, high, note.from, note.to - gap);
         const playing = state.playing && note.begin <= time && time < note.end;
-        ctx.fillStyle = isMarked(note) ? c.accent : playing ? c.ink : c.dim;
-        ctx.fill();
-        if (playing || hover?.note === note || isKeyed(ring, index)) {
-          ctx.strokeStyle = c.ink;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
+        return {
+          low, high, from: note.from,
+          // A little shorter than the note, so that repeated notes stay apart
+          to: note.to - Math.min((wide * 1.2) / high / TURN, (note.to - note.from) / 4),
+          color: isMarked(note) ? accent : playing ? ink : dim,
+          rim: playing || hover?.note === note || isKeyed(ring, index),
+        };
+      }),
+    }));
+
+    const now = (time - cycle) % 1;
+    const pitch = rings.length > 1 ? first - rings[1].high : first; // from one ring to the next
+    for (let i = 0; i < size * size; i++) {
+      const r = radius[i];
+      const turn = part[i];
+      dots[i] = 0;
+      if (r > first + 4 || r < last) continue;
+      const fromHand = Math.abs(((turn - now + 1.5) % 1) - 0.5) * TURN * r;
+      if (fromHand < wide * 0.75) { dots[i] = ink; continue; }
+      const index = clamp(Math.floor((first - r) / pitch), 0, rings.length - 1);
+      const ring = rings[index];
+      if (r >= ring.low && r <= ring.high) dots[i] = dotColor(ring, r, turn, i);
+    }
+
+    function dotColor(ring, r, turn, i) {
+      if (ring.edge && (r - ring.low < wide || ring.high - r < wide)) return ring.edge;
+      for (const { low, high, from, to, color, rim } of ring.notes) {
+        if (r < low || r > high || turn < from || turn > to) continue;
+        const inside = Math.min(r - low, high - r, (turn - from) * TURN * r, (to - turn) * TURN * r);
+        return rim && inside < wide ? ink : color;
       }
+      const checked = ((i % size) + Math.floor(i / size)) % 2 ? fill : ring.ground;
+      let ground = ring.ground;
+      for (const { radii, band } of ring.waves) {
+        if (band) {
+          if (r > band[0] && r < band[1]) ground = checked;
+          continue;
+        }
+        const reach = Math.max(1, Math.ceil(((wide / 2) / r / TURN) * STEPS));
+        let least = Infinity;
+        let most = 0;
+        const step = Math.round(turn * STEPS);
+        for (let n = Math.max(step - reach, 0); n <= Math.min(step + reach, STEPS); n++) {
+          least = Math.min(least, radii[n]);
+          most = Math.max(most, radii[n]);
+        }
+        if (r > least - wide / 2 && r < most + wide / 2) return dim; // white is for what sounds
+        if (r < least && r > ring.wave[0]) ground = checked;
+      }
+      // Quarters of the cycle
+      const fromQuarter = Math.abs(((turn * 4 + 0.5) % 1) - 0.5) * (TURN / 4) * r;
+      return fromQuarter < wide / 2 + 0.01 ? 0 : ground;
     }
 
-    if (state.rings[state.focused]) outline(state.focused, c.accent, 1.5);
-    if (state.rings[keyed?.ring] && isKeyed(keyed.ring, -1)) outline(keyed.ring, c.ink, 2);
-
-    const now = angle(time - cycle);
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(now) * last, Math.sin(now) * last);
-    ctx.lineTo(Math.cos(now) * (first + 4), Math.sin(now) * (first + 4));
-    ctx.strokeStyle = c.ink;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-
-  function outline(ring, color, width) {
-    const { low, high } = shape(ring);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    for (const r of [low, high]) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, TURN);
-      ctx.stroke();
-    }
+    paint.putImageData(grid.data, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const edge = (length) => Math.round((length - size * dot) / 2);
+    ctx.drawImage(picture, edge(canvas.width), edge(canvas.height), size * dot, size * dot);
   }
 
   /** What is at a place on the page: a note, or else a wave, or else the ring. */
@@ -270,6 +300,7 @@ export function createRadialView(canvas, { onPick, onHover, colors }) {
      */
     update(next) {
       state = next;
+      lines = null;
       c = colors();
       // What the mouse was on may be gone or replaced
       if (hover) hover = state.rings[hover.ring] ? { ring: hover.ring } : null;

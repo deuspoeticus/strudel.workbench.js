@@ -30,12 +30,13 @@ export function focusMarks(state) {
   return Decoration.set(marks, true);
 }
 
+const FOCUS = 'var(--ui-focus, #ffd800)';
 const look = EditorView.baseTheme({
-  '.cm-focused-function': { backgroundColor: 'var(--ui-wash, #ff6a2633)', borderRadius: '2px' },
-  '.cm-focused-value': { boxShadow: 'inset 0 -2px var(--ui-accent, #ff6a26)' },
+  '.cm-focused-function': { backgroundColor: `color-mix(in srgb, ${FOCUS} 28%, transparent)` },
+  '.cm-focused-value': { boxShadow: `inset 0 -3px ${FOCUS}` },
   // An outline, because its room is not taken from the text and it can go round other marks.
-  '.cm-focused-group': { outline: '1px solid var(--ui-accent, #ff6a26)', outlineOffset: '1px', borderRadius: '2px' },
-  '.cm-pinned-line': { boxShadow: 'inset 3px 0 var(--ui-accent, #ff6a26)' },
+  '.cm-focused-group': { outline: `1.5px solid ${FOCUS}`, outlineOffset: '1px' },
+  '.cm-pinned-line': { boxShadow: 'inset 4.5px 0 var(--ui-pin, #00e0ff)' },
 });
 
 /** The editor extension. */

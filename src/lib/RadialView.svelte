@@ -45,10 +45,9 @@
     return {
       ink: get('--ui-text'),
       dim: get('--ui-muted'),
-      line: get('--ui-line'),
-      fill: get('--ui-wash'),
-      accent: get('--ui-accent'),
-      ground: get('--ui-panel'),
+      line: get('--ui-faint'),
+      fill: get('--ui-line'),
+      accent: get('--ui-focus'),
     };
   }
 
@@ -87,16 +86,16 @@
 
 <!-- Keys work anywhere in the tile, so they are caught here. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="radial" aria-label="Tracks" tabindex="-1" data-tile="radial" {onkeydown}>
+<section class={['radial', { closed: !open }]} aria-label="Tracks" tabindex="-1" data-tile="radial" {onkeydown}>
   <header>
     <h2>Tracks</h2>
-    <p>{open ? said || hint : ''}</p>
     {#if !compact.current}
       <button aria-expanded={open} onclick={() => (wanted = !wanted)}>{open ? 'Hide' : 'Show'}</button>
     {/if}
   </header>
   {#if open}
     <div class="body">
+      <p>{said || hint}</p>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_interactive_element_to_noninteractive_role -->
       <canvas
         bind:this={canvas}
@@ -129,61 +128,69 @@
     flex: none;
     flex-direction: column;
     gap: 8px;
-    padding: 12px;
-    border-bottom: 1px solid var(--ui-line);
+    margin: 27px 12px 0;
+    padding: 0 12px 12px;
+    border: var(--px) solid var(--ui-line);
   }
 
+  .radial:focus-within,
   .radial:focus-visible {
-    outline: 2px solid var(--ui-text);
-    outline-offset: -2px;
+    border-color: var(--ui-text);
+    outline: none;
+  }
+
+  .radial.closed {
+    padding-bottom: 0;
+    border-width: var(--px) 0 0;
   }
 
   header {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 1ch;
+    margin-top: -15px;
   }
 
   h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    margin-left: -1ch;
+    padding: 0 1ch;
+    background: var(--ui-bg);
+  }
+
+  header button {
+    margin-left: auto;
+    box-shadow: 0 0 0 6px var(--ui-bg);
+  }
+
+  /* The rings, and beside them the list of tracks with the text below it */
+  .body {
+    display: grid;
+    grid-template: 'rings list' minmax(0, 1fr) 'rings text' 96px / minmax(0, 1fr) minmax(0, min(24ch, 45%));
+    gap: 8px 12px;
+    height: 280px;
   }
 
   p {
-    flex: 1;
+    grid-area: text;
+    align-self: end;
     margin: 0;
-    overflow: hidden;
     color: var(--ui-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  button {
-    padding: 4px 8px;
-    font: inherit;
-  }
-
-  .body {
-    display: flex;
-    gap: 12px;
+    overflow-wrap: anywhere;
   }
 
   canvas {
-    flex: 1 1 200px;
-    min-width: 0;
+    grid-area: rings;
+    width: 100%;
     height: 280px;
-    border-radius: 4px;
   }
 
   canvas:focus-visible {
-    outline: 2px solid var(--ui-text);
+    outline-width: var(--px);
+    outline-offset: 0;
   }
 
   ol {
-    flex: 0 1 180px;
-    min-width: 0;
-    max-height: 280px;
+    grid-area: list;
     margin: 0;
     padding: 0;
     overflow: auto;
@@ -193,21 +200,20 @@
   li button {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 1ch;
     width: 100%;
+    padding: 2px 1ch;
     border: 0;
-    background: none;
-    color: var(--ui-text);
     text-align: left;
-    cursor: pointer;
   }
 
-  li button:hover {
-    background: var(--ui-line);
+  li button:focus-visible {
+    outline-offset: calc(-2 * var(--px));
   }
 
+  /* The track that the cursor is in, in the colour of its ring */
   [aria-current] {
-    box-shadow: inset 3px 0 var(--ui-accent);
+    box-shadow: inset 4.5px 0 var(--ui-focus);
   }
 
   .title {
@@ -219,52 +225,44 @@
 
   .line {
     color: var(--ui-muted);
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-
-  svg {
-    flex: none;
   }
 
   circle {
     fill: none;
     stroke: var(--ui-line);
-    stroke-width: 1;
+    stroke-width: 1.5;
   }
 
   .this {
     stroke: var(--ui-text);
-    stroke-width: 2.5;
+    stroke-width: 3;
   }
 
   @media (max-width: 540px), (max-height: 500px) {
     .radial {
-      padding: 8px;
-    }
-
-    header p {
-      white-space: normal;
+      margin: 18px 6px 8px;
+      padding: 0 6px 6px;
     }
 
     .body {
+      grid-template: 'text text' 48px 'rings list' 230px / minmax(0, 1fr) 124px;
       gap: 8px;
+      height: auto;
+    }
+
+    p {
+      align-self: start;
     }
 
     canvas {
-      flex-basis: 0;
       height: 230px;
-    }
-
-    ol {
-      flex: 0 0 124px;
-      max-height: 230px;
     }
 
     li button {
       flex-wrap: wrap;
       gap: 0 8px;
-      padding: 4px;
+      padding: 4px 8px;
     }
 
     .title {
@@ -273,7 +271,6 @@
 
     .line {
       margin-left: 28px;
-      font-size: 12px;
     }
   }
 </style>

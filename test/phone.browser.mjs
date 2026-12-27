@@ -75,7 +75,7 @@ await button('Undo').tap();
 
 // ---- Tracks: a tap goes to the code, and leaves the keyboard closed ----
 await button('Tracks').tap();
-await page.waitForFunction(() => /Tap an arc/.test(document.querySelector('.radial header p').textContent));
+await page.waitForFunction(() => /Tap an arc/.test(document.querySelector('.radial p').textContent));
 await fits();
 await shot('phone-tracks');
 const rings = await box('.radial canvas');
@@ -83,7 +83,7 @@ const [cx, cy, outer] = [rings.x + rings.width / 2, rings.y + rings.height / 2, 
 // The note of the outer ring at 5/16 of the turn
 const turn = (5 / 16) * 2 * Math.PI - Math.PI / 2;
 await page.touchscreen.tap(cx + Math.cos(turn) * outer * 0.72, cy + Math.sin(turn) * outer * 0.72);
-assert.match(await page.locator('.radial header p').textContent(), /^eb2, sawtooth, Track 1, line 3$/);
+assert.match(await page.locator('.radial p').textContent(), /^eb2, sawtooth, Track 1, line 3$/);
 assert.equal(start.slice(await head()).slice(0, 3), 'eb2');
 assert.equal(await typing(), false);
 await page.locator('.radial li button').nth(1).tap();

@@ -67,75 +67,95 @@
 </section>
 
 <style>
+  /* A frame with its title in the top line, as programs in a terminal have. */
   .tile {
     display: flex;
     flex: 3 0 auto;
     flex-direction: column;
     gap: 8px;
-    padding: 12px;
-    border-bottom: 1px solid var(--ui-line);
+    margin: 27px 12px 12px;
+    padding: 0 12px 8px;
+    border: var(--px) solid var(--ui-line);
   }
 
+  .tile:focus-within,
   .tile:focus-visible {
-    outline: 2px solid var(--ui-text);
-    outline-offset: -2px;
+    border-color: var(--ui-text);
+    outline: none;
   }
 
-  /* The same bar as on the pinned lines in the editor. */
-  .pinned {
-    box-shadow: inset 3px 0 var(--ui-accent);
+  /* The colour of the bar on the pinned lines in the code, here and on everything inside. */
+  .pinned,
+  .pinned:focus-within {
+    --ui-accent: var(--ui-pin);
+    border-color: var(--ui-pin);
+  }
+
+  .pinned:focus-within {
+    box-shadow: 0 0 0 var(--px) var(--ui-pin);
   }
 
   header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
+    margin-top: -15px;
+  }
+
+  h2,
+  .place {
+    background: var(--ui-bg);
   }
 
   h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-  }
-
-  button {
-    padding: 4px 8px;
-    font: inherit;
+    margin-left: -1ch;
+    padding: 0 1ch;
+    white-space: nowrap;
   }
 
   .place {
-    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 1ch 0 0;
+    overflow: hidden;
     border: 0;
-    background: none;
     color: var(--ui-muted);
-    font-variant-numeric: tabular-nums;
     text-decoration: underline;
-    cursor: pointer;
+    text-overflow: ellipsis;
+    text-underline-offset: 4px;
+  }
+
+  .place:hover {
+    color: var(--ui-text);
   }
 
   .actions {
     display: flex;
     gap: 6px;
     margin-left: auto;
+    padding: 0 6px;
+    background: var(--ui-bg);
   }
 
-  [aria-pressed='true'] {
-    border-color: var(--ui-accent);
-    background: var(--ui-wash);
-    color: var(--ui-text);
+  .actions [aria-pressed='true'] {
+    border-color: var(--ui-pin);
+    background: var(--ui-pin);
   }
 
   @media (max-width: 540px), (max-height: 500px) {
     .tile {
       gap: 4px;
-      padding: 6px 8px;
+      margin: 26px 6px 8px;
+      padding: 0 6px 6px;
     }
   }
 
   @media (pointer: coarse) {
+    header {
+      margin-top: -20px;
+    }
+
     .actions button {
-      min-width: 64px;
+      min-width: 56px;
     }
   }
 </style>

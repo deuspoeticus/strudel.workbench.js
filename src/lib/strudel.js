@@ -16,8 +16,14 @@ import { focusHighlight } from '../focus/highlight.js';
 import { pinning, readPins } from '../focus/pins.js';
 import { createLiveRunner } from '../playback/live-runner.js';
 import { createScore } from '../radial/score.js';
+import { editorTheme, strudelColors } from './editor-theme.js';
 
 const { getAudioContext, initAudio, webaudioOutput } = webaudio;
+
+// Strudel finds a theme by its name, in these two lists.
+const LOOK = 'workbench';
+codemirror.themes[LOOK] = editorTheme;
+codemirror.settings[LOOK] = strudelColors;
 
 // Strudel's notes don't say which track they are from. So before the code runs,
 // `$: note("c")` becomes `$: _inTrack(note("c"), 3, 12)`, with its place in the code.
@@ -197,6 +203,8 @@ export function createWorkbenchEditor({ root, initialCode, initialCursor, takesK
     onUpdateState: () => runner && reportState(),
   });
   const view = mirror.editor;
+  mirror.reconfigureExtension('theme', LOOK);
+  mirror.setFontFamily('var(--font)');
 
   runner = createLiveRunner({
     getDoc: () => view.state.doc,

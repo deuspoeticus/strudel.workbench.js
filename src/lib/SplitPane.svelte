@@ -117,7 +117,7 @@
   .divider {
     background: var(--ui-line);
     background-clip: content-box;
-    padding: 0 4px;
+    padding: 0 3.75px;
     cursor: col-resize;
     touch-action: none;
   }
@@ -125,15 +125,15 @@
   .divider:hover,
   .divider:focus-visible,
   .dragging .divider {
-    background-color: var(--ui-muted);
+    background-color: var(--ui-text);
     outline: none;
-    padding: 0 2px;
+    padding: 0 3px;
   }
 
   .stacked .divider,
   .stacked .divider:hover,
   .stacked .divider:focus-visible {
-    padding: 4px 0;
+    padding: 3.75px 0;
   }
 
   /* A wide bar with a grip, for a finger */
@@ -148,25 +148,24 @@
       padding: 0;
       background: var(--ui-bg);
       border: solid var(--ui-line);
-      border-width: 0 1px;
+      border-width: 0 var(--px);
     }
 
     .split.stacked .divider {
       padding: 0;
-      border-width: 1px 0;
+      border-width: var(--px) 0;
     }
 
     .divider::before {
       content: '';
-      width: 4px;
-      height: 40px;
-      border-radius: 2px;
+      width: 6px;
+      height: 36px;
       background: var(--ui-muted);
     }
 
     .stacked .divider::before {
-      width: 40px;
-      height: 4px;
+      width: 36px;
+      height: 6px;
     }
 
     .dragging .divider::before,

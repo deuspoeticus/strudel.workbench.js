@@ -1,13 +1,34 @@
-/* Placeholder look. The name and visual style are still open. */
+/*
+  The look: a terminal, in black, white and grey. Three colours are left over,
+  and each one means one thing, in the code and in the pictures alike:
+
+    focus  what the cursor is on, and what works together with it
+    pin    a tile that stays on its sound, and the lines of that sound
+    error  something went wrong
+
+  What is sounding is white. Nothing else is told by brightness alone.
+*/
 :root {
-  --ui-bg: #1b1b1b;
-  --ui-panel: #222;
-  --ui-line: #444;
-  --ui-text: #ddd;
-  --ui-muted: #9a9a9a;
-  --ui-error: #ff9d9d;
-  --ui-accent: #ff6a26;
-  --ui-wash: #ff6a2633;
+  --ui-bg: #000;
+  --ui-raised: #262626; /* under the mouse */
+  --ui-line: #5c5c5c;
+  --ui-faint: #2e2e2e; /* rings and grids, behind what matters */
+  --ui-muted: #a3a3a3;
+  --ui-text: #fff;
+  --ui-focus: #ffd800;
+  --ui-pin: #00e0ff;
+  --ui-error: #ff6161;
+  /* What a drawing marks with. A pinned tile changes it for everything inside. */
+  --ui-accent: var(--ui-focus);
+
+  /*
+    Departure Mono is drawn on a grid of 11 to the em, so it is only sharp at
+    multiples of 11 device pixels. 16.5px is 33 of them on a 2x screen.
+  */
+  --font: 'Departure Mono', ui-monospace, Menlo, Consolas, monospace;
+  --text: 16.5px;
+  --text-big: 22px;
+  --px: 1.5px; /* one dot of the letters, and the width of every line */
   color-scheme: dark;
 }
 
@@ -27,9 +48,64 @@ body {
   overscroll-behavior: none; /* no pull to refresh, which would lose the code */
   background: var(--ui-bg);
   color: var(--ui-text);
-  font: 14px/1.4 system-ui, sans-serif;
+  font: var(--text) / 24px var(--font);
+  font-synthesis: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font: inherit;
+}
+
+button {
+  min-height: 30px;
+  padding: 0 1ch;
+  border: var(--px) solid var(--ui-line);
+  border-radius: 0;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:hover {
+  border-color: var(--ui-text);
+  background: var(--ui-raised);
+}
+
+/* On: black on white, as a terminal marks what is chosen */
+button:active:enabled,
+button[aria-pressed='true'] {
+  border-color: var(--ui-text);
+  background: var(--ui-text);
+  color: var(--ui-bg);
+}
+
+button:disabled {
+  border-color: var(--ui-faint);
+  background: none;
+  color: #757575;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-text);
+  outline-offset: calc(2 * var(--px));
+}
+
+a {
+  color: var(--ui-muted);
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  background: var(--ui-text);
+  color: var(--ui-bg);
 }
 
 canvas {
@@ -37,6 +113,13 @@ canvas {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Icons are drawn on a grid of dots, like the letters */
+svg {
+  flex: none;
+  fill: currentColor;
+  shape-rendering: crispEdges;
 }
 
 /* Big enough for a finger */
