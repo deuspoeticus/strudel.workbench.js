@@ -25,6 +25,27 @@ It works on phones too. Held upright, the code is above the visuals, and on its
 side they are next to each other. **Filters** and **Tracks** choose which tiles
 to see. Undo and Redo have buttons, because there are no keys for them.
 
+## How it looks, and what it means
+
+A terminal in black, white and grey, with letters and drawings made of square
+dots. Colour is only used where it says something, and it says the same thing in
+the code and in the pictures:
+
+| Look | Meaning |
+| --- | --- |
+| Yellow | what the cursor is on: its function, the group around it, its ring, and the handles that change it |
+| Cyan | pinned: the tile, its handles, and the lines of its sound in the code |
+| Red | an error |
+| White notes and outlines | sounding now |
+| A white button | what is chosen, or edits waiting for Update |
+
+An arrow on each side of a handle shows which way it goes. The line at the bottom
+lists the keys that work where the keyboard is now. The colours and sizes are in
+`src/app.css`, and the look of the code in `src/lib/editor-theme.js`.
+
+The letters are [Departure Mono](https://departuremono.com) by Helena Zhang, under
+the [SIL Open Font License](public/departure-mono-license.txt).
+
 ## Run it
 
 You need Node 22.12 or newer.
@@ -58,7 +79,7 @@ These are the prototypes the app grew from. The site serves them next to it.
 Each is one built file in `public/`. After changing its source, run
 `npm install && npm run build` in its folder (`prototypes/live-drag-test/src` for
 the first) and commit the result. The LFO page shares its wave with the app, in
-`src/lens`.
+`src/lens`. The built page still has the look from before the terminal one.
 
 ## Controls
 
@@ -67,7 +88,7 @@ the first) and commit the result. The LFO page shares its wave with the app, in
 | Play, or apply edits while playing | Play / Update | Ctrl+Enter |
 | Stop | Stop | Ctrl+. |
 | Undo, redo (a whole drag is one step) | Arrows, on touch screens | Ctrl+Z, Ctrl+Shift+Z |
-| Change the filter LFO | Drag an orange handle | Focus the wave, then left and right to choose, up and down to change |
+| Change the filter LFO | Drag a yellow or cyan handle | Focus the wave, then left and right to choose, up and down to change |
 | Speeds in between | Hold Shift while dragging Speed | |
 | Cancel a drag | | Escape |
 | Go to the code of a note, a filter LFO or a track | Click its arc, wave or ring | Focus the rings, then up and down for a track, left and right for a note, Enter |
@@ -89,7 +110,8 @@ network connection).
 
 - `src/code/`: finds and changes values in the code ([README](src/code/README.md))
 - `src/lens/`: the filter LFO lens. `lfo-model.js` is Strudel's LFO as maths,
-  `lfo-lens.js` draws it, `filter-lfo.js` links it to the code
+  `lfo-lens.js` draws it, `filter-lfo.js` links it to the code, and `dots.js` has the
+  size of the dots in every drawing
 - `src/radial/`: the rings. `score.js` holds the notes of the playing code,
   `rings.js` links them to the code, `radial-view.js` draws them
 - `src/focus/`: pins, which move along with edits, the marks in the code, and
@@ -100,6 +122,7 @@ network connection).
 - `src/lib/Tile.svelte`: the frame of a tile, with its title, pin and keys
 - `src/lib/FilterLens.svelte`: the lens and its buttons
 - `src/lib/RadialView.svelte`: the rings, their text and the list of tracks
+- `src/lib/KeyHints.svelte`: the line with the keys that work now
 - `src/lib/CodeEditor.svelte`: mounts the editor
 - `src/lib/VisualPanel.svelte`: the panel with the lens, and Strudel's own visuals below it
 - `src/lib/SplitPane.svelte`: the resizable split
@@ -111,7 +134,8 @@ network connection).
 
 These are guesses, easy to change:
 
-- the name and the look, which are plain placeholders
+- the name, which is a placeholder
+- the look has no light version, and no colours for kinds of code
 - synths only at start, with no sample packs
 - the starter pattern
 - typed edits are heard only after Update or Ctrl+Enter, as on strudel.cc, while

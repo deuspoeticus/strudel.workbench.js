@@ -7,13 +7,24 @@
   import { SHAPES, levels } from '../lens/lfo-model.js';
   import Tile from './Tile.svelte';
 
+  // How high each dot of the icon is, from left to right. One and a half turns of the wave.
   const ICONS = {
-    tri: 'M1 13 9 3l8 10 8-10',
-    sine: 'M1 8C4 0 7 0 10 8s6 8 9 0 4-6 6-6',
-    ramp: 'M1 13 12 3v10L25 3',
-    saw: 'M1 3l11 10V3l13 10',
-    square: 'M1 13V3h8v10h8V3h8',
+    tri: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5],
+    sine: [2, 4, 5, 5, 4, 2, 1, 0, 0, 1, 2, 4, 5, 5, 4, 2],
+    ramp: [0, 1, 1, 2, 3, 4, 4, 5, 0, 1, 1, 2, 3, 4, 4, 5],
+    saw: [5, 4, 4, 3, 2, 1, 1, 0, 5, 4, 4, 3, 2, 1, 1, 0],
+    square: [5, 5, 5, 5, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0],
   };
+  /** Each dot reaches to the one before it, so that jumps are drawn too. */
+  const icon = (heights) =>
+    heights
+      .map((height, x) => {
+        const before = heights[x - 1] ?? height;
+        const reach = Math.max(Math.abs(height - before), 1);
+        const top = 5 - (height >= before ? height : before - 1);
+        return `M${x} ${top}h1v${reach}h-1z`;
+      })
+      .join('');
 
   let { id, editor, focus, onadd, onclose } = $props();
 
@@ -57,21 +68,27 @@
     return {
       ink: get('--ui-text'),
       dim: get('--ui-muted'),
-      line: get('--ui-line'),
-      fill: get('--ui-wash'),
+      fill: get('--ui-line'),
       accent: get('--ui-accent'),
-      ground: get('--ui-panel'),
+      ground: get('--ui-bg'),
       font: style.fontFamily,
+      size: style.fontSize,
     };
   }
 
   onMount(() => {
     lens = createLfoLens(canvas, { onEdit: (edit) => edits.edit(edit), colors });
+    document.fonts.ready.then(() => lens.redraw());
     return () => lens.destroy();
   });
 
   $effect(() => lens?.setLog(byPitch));
   $effect(() => lens?.update({ lfo: lfo ?? null, params: reading?.params ?? {} }));
+  // A pin changes the colour of the handles
+  $effect(() => {
+    void pin;
+    lens?.redraw();
+  });
 </script>
 
 <Tile {id} title="Filter LFO" {editor} {focus} sound={reading?.sound} {line} {onadd} {onclose}>
@@ -87,46 +104,45 @@
     {#if shown.stop}<p class="stop">{shown.stop}</p>{/if}
   </div>
 
-  <div class="bar">
-    <div class="shapes" role="group" aria-label="Wave shape">
-      {#each SHAPES as shape (shape)}
-        <button
-          aria-pressed={!!lfo?.active && lfo.shape === shape}
-          disabled={shapeLocked}
-          onclick={() => edits.setShape(shape)}
-          aria-label={shape}
-        >
-          <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><path d={ICONS[shape]} /></svg>
-          <span class="name">{shape}</span>
-        </button>
-      {/each}
-    </div>
-    <label><input type="checkbox" bind:checked={byPitch} disabled={!lfo} /> Space by pitch</label>
+  <div class="shapes" role="group" aria-label="Wave shape">
+    {#each SHAPES as shape (shape)}
+      <button
+        aria-pressed={!!lfo?.active && lfo.shape === shape}
+        disabled={shapeLocked}
+        onclick={() => edits.setShape(shape)}
+        aria-label={shape}
+      >
+        <svg viewBox="0 0 16 6" width="24" height="9" aria-hidden="true"><path d={icon(ICONS[shape])} /></svg>
+        <span class="name">{shape}</span>
+      </button>
+    {/each}
   </div>
 
-  <p class="notes">{shown.notes?.join(' ') ?? ''}</p>
+  <div class="bar">
+    <p class="notes">{shown.notes?.join(' ') ?? ''}</p>
+    <label><input type="checkbox" bind:checked={byPitch} disabled={!lfo} /> Space by pitch</label>
+  </div>
 </Tile>
 
 <style>
   .values,
-  .bar,
-  .shapes {
+  .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
+    align-items: baseline;
+    gap: 6px 2ch;
   }
 
   .values {
-    min-height: 26px;
+    min-height: 30px;
     margin: 0;
     color: var(--ui-muted);
-    font-variant-numeric: tabular-nums;
   }
 
   .range {
     color: var(--ui-text);
-    font-size: 18px;
+    font-size: var(--text-big);
+    line-height: 30px;
   }
 
   .stage {
@@ -139,11 +155,12 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    border-radius: 4px;
   }
 
+  /* The handle that has the keys is marked too. */
   canvas:focus-visible {
-    outline: 2px solid var(--ui-text);
+    outline-width: var(--px);
+    outline-offset: 0;
   }
 
   .off {
@@ -162,39 +179,54 @@
   }
 
   .shapes {
-    flex: 1 1 auto;
-    gap: 6px;
-  }
-
-  button {
     display: flex;
+    flex: 1;
+  }
+
+  .shapes button {
+    display: flex;
+    flex: 1 0 auto;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
-    font: inherit;
+    justify-content: center;
+    gap: 1ch;
   }
 
-  [aria-pressed='true'] {
-    border-color: var(--ui-accent);
-    background: var(--ui-wash);
-    color: var(--ui-text);
+  .shapes button + button {
+    margin-left: calc(-1 * var(--px)); /* one line between them */
   }
 
-  path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linejoin: round;
+  .bar {
+    flex-wrap: nowrap;
+    align-items: start;
+    min-height: 48px;
   }
 
   label {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 6px;
+    gap: 1ch;
+    cursor: pointer;
+  }
+
+  [type='checkbox'] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: var(--px) solid var(--ui-muted);
+    appearance: none;
+  }
+
+  [type='checkbox']:checked {
+    background: var(--ui-text);
+    background-clip: content-box;
+    padding: 3px;
   }
 
   .notes {
-    min-height: 2.8em;
+    flex: 1;
+    min-width: 0;
     margin: 0;
     color: var(--ui-muted);
   }
@@ -203,33 +235,19 @@
     label {
       min-height: 40px;
     }
-
-    [type='checkbox'] {
-      width: 20px;
-      height: 20px;
-    }
   }
 
   @media (max-width: 540px), (max-height: 500px) {
-    .values {
-      min-height: 22px;
-    }
-
     .range {
-      font-size: 16px;
+      font-size: var(--text);
     }
 
     .stage {
-      flex-basis: 210px;
-    }
-
-    .shapes {
-      flex-wrap: nowrap;
+      flex-basis: 220px;
     }
 
     .shapes button {
-      flex: 1;
-      justify-content: center;
+      flex-basis: 0;
     }
 
     .name {

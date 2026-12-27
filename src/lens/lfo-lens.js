@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The drawn wave and its handles, in Canvas 2D. It holds no musical data:
 // update() tells it what the code says, and it asks for changes through onEdit.
+import { checkerboard, dotSize } from './dots.js';
 import { cutoffAtCycle, cutoffAtPhase, levels, usesSkew } from './lfo-model.js';
 
 const clamp = (n, a, b) => Math.min(Math.max(n, a), b);
@@ -17,7 +18,7 @@ const roundHz = (hz) => (hz < 1000 ? Math.round(hz) : Math.round(hz / 10) * 10);
  * @param {HTMLCanvasElement} canvas
  * @param {object} options
  * @param {(edit: {key: string, value: number, phase: 'start'|'move'|'end'|'cancel'}) => void} options.onEdit
- * @param {() => Record<string, string>} options.colors  ink, dim, line, fill, accent, ground, font
+ * @param {() => Record<string, string>} options.colors  ink, dim, fill, accent, ground, font, and size, that of the letters
  */
 export function createLfoLens(canvas, { onEdit, colors }) {
   const ctx = canvas.getContext('2d');
@@ -27,7 +28,7 @@ export function createLfoLens(canvas, { onEdit, colors }) {
   let drag = null, hover = null, picked = null;
   let W = 0, H = 0;
 
-  const box = () => ({ l: W < 520 ? 46 : 64, r: W - (W < 520 ? 24 : 40), t: 26, b: H - 78 });
+  const box = () => ({ l: 68, r: W - (W < 520 ? 16 : 24), t: 28, b: H - 80 });
 
   function fitView() {
     const { lfo } = state;
@@ -131,68 +132,86 @@ export function createLfoLens(canvas, { onEdit, colors }) {
     const c = colors();
     const { lfo } = state;
     const { l, r, t, b } = box();
-    ctx.font = `13px ${c.font}`;
-    ctx.lineWidth = 1;
+    const dot = dotSize() / dpr;
+    const step = dot * 2; // the wave is drawn in bigger dots than the letters
+    const snap = (n) => Math.round(n / dot) * dot;
+    const bar = (color, x0, y0, w, h) => { ctx.fillStyle = color; ctx.fillRect(snap(x0), snap(y0), w, h); };
+    /** A line of dots, straight across or straight down */
+    const dotted = (color, x0, y0, x1, y1, every) => {
+      const length = Math.max(x1 - x0, y1 - y0);
+      for (let n = 0; n <= length; n += every) bar(color, x1 > x0 ? x0 + n : x0, y1 > y0 ? y0 + n : y0, dot, dot);
+    };
+    ctx.font = `${c.size ?? '13px'} ${c.font}`;
 
     // Frequency lines
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     const marks = log ? [30, 100, 300, 1000, 3000, 10000, 20000].filter((m) => m <= view.top) : [0, 0.25, 0.5, 0.75, 1].map((f) => f * view.top);
     const cy = y(lfo.cutoff);
     for (const m of marks) {
-      const py = Math.round(y(m)) + 0.5;
-      ctx.strokeStyle = c.line; ctx.beginPath(); ctx.moveTo(l, py); ctx.lineTo(r, py); ctx.stroke();
-      if (Math.abs(py - cy) > 16) { ctx.fillStyle = c.dim; ctx.fillText(m >= 1000 ? `${tidy(m / 1000, 2)}k` : tidy(m, 1), l - 14, py); }
+      const py = y(m);
+      dotted(c.dim, l, py, r, py, dot * 5);
+      if (Math.abs(py - cy) > 20) { ctx.fillStyle = c.dim; ctx.fillText(m >= 1000 ? `${tidy(m / 1000, 2)}k` : tidy(m, 1), l - 14, snap(py)); }
     }
     // Quarter-cycle lines
-    ctx.textAlign = 'center';
-    for (let i = 0; i <= 4; i++) {
-      const px = Math.round(l + ((r - l) * i) / 4) + 0.5;
-      ctx.strokeStyle = c.line; ctx.beginPath(); ctx.moveTo(px, t); ctx.lineTo(px, b); ctx.stroke();
-    }
+    for (let i = 0; i <= 4; i++) { const px = l + ((r - l) * i) / 4; dotted(c.dim, px, t, px, b, dot * 5); }
     ctx.fillStyle = c.dim; ctx.textAlign = 'right';
-    ctx.fillText(view.cycles === 1 ? '1 cycle' : `${view.cycles} cycles`, r, t - 13);
-    ctx.textAlign = 'left'; ctx.fillText('Hz', l, t - 13);
+    ctx.fillText(view.cycles === 1 ? '1 cycle' : `${view.cycles} cycles`, r, t - 15);
+    ctx.textAlign = 'left'; ctx.fillText('Hz', l, t - 15);
 
-    // The wave, filled towards the cutoff line
+    // The wave in steps, with a checkerboard between it and the cutoff
     ctx.save();
-    ctx.beginPath(); ctx.rect(l, t - 2, r - l, b - t + 4); ctx.clip();
-    const path = () => {
-      ctx.beginPath();
-      for (let px = l; px <= r; px += 0.5) {
-        const py = y(cutoffAtCycle(lfo, cycleAt(px)));
-        px === l ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
-    };
-    path(); ctx.lineTo(r, cy); ctx.lineTo(l, cy); ctx.closePath();
-    ctx.fillStyle = c.fill; ctx.fill();
-    ctx.setLineDash([5, 5]); ctx.strokeStyle = c.ink; ctx.beginPath(); ctx.moveTo(l, cy); ctx.lineTo(r, cy); ctx.stroke(); ctx.setLineDash([]);
-    path(); ctx.strokeStyle = c.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.rect(l, t - 3, r - l, b - t + 6); ctx.clip();
+    const heights = [];
+    for (let px = l; px <= r; px += step) heights.push(snap(y(cutoffAtCycle(lfo, cycleAt(px)))));
+    const area = checkerboard(ctx, c.fill, dotSize() * 2);
+    area.setTransform(new DOMMatrix().scale(1 / dpr)); // its dots are in device pixels
+    heights.forEach((py, i) => { ctx.fillStyle = area; ctx.fillRect(snap(l) + i * step, Math.min(py, snap(cy)), step, Math.abs(py - snap(cy))); });
+    for (let px = l; px < r; px += step * 4) bar(c.ink, px, cy - dot / 2, step * 2, dot);
+    heights.forEach((py, i) => {
+      const from = heights[i - 1] ?? py; // up or down to here from the step before
+      bar(c.ink, snap(l) + i * step, Math.min(py, from) - dot, step, Math.abs(py - from) + step);
+    });
     ctx.restore();
 
     const hs = handles();
     // Rulers under the wave: first period, and the corner inside it
     for (const h of hs.filter((h) => h.axis === 'x')) {
-      ctx.strokeStyle = c.dim; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(l, h.y - 5); ctx.lineTo(l, h.y + 5); ctx.moveTo(l, h.y); ctx.lineTo(h.x, h.y); ctx.stroke();
-      ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x, h.id === 'skew' ? y(cutoffAtPhase(lfo, lfo.skew * 0.999)) : b); ctx.stroke(); ctx.setLineDash([]);
+      bar(c.dim, l, h.y - 6, dot, 12);
+      bar(c.dim, l, h.y, h.x - l, dot);
+      dotted(c.dim, h.x, h.id === 'skew' ? y(cutoffAtPhase(lfo, lfo.skew * 0.999)) : b, h.x, h.y, dot * 3);
     }
     for (const h of hs) {
       const on = drag?.id === h.id || hover === h.id || (document.activeElement === canvas && picked === h.id);
-      const R = on ? 9 : 7;
-      ctx.beginPath(); ctx.arc(h.x, h.y, R, 0, 7);
-      ctx.fillStyle = h.locked ? c.ground : c.accent; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = h.locked ? c.dim : c.ground; ctx.stroke();
       // Labels keep clear of the wave: plain for the rulers, on a patch for the rest
       const label = `${h.label} ${h.text}${h.locked ? ' (read-only)' : ''}`;
       const w = ctx.measureText(label).width;
-      let lx = h.x + 16, ly = h.y;
-      if (h.id === 'depth') { lx = h.x - w / 2; ly = h.y + (h.y - cy < 0 || h.y > b - 30 ? -20 : 20); if (ly < t + 8) ly = h.y + 22; }
-      if (h.id === 'cutoff') ly = h.y + (h.y > b - 24 ? -20 : 20);
-      if (h.id === 'dc') { lx = h.x - w - 16; ly = h.y + (h.y < t + 24 ? 20 : -20); }
-      if (lx + w > W - 6) lx = h.x - w - 16;
+      let lx = h.x + 22, ly = h.y;
+      if (h.id === 'depth') { lx = Math.max(h.x - w / 2, l + 6); ly = h.y + (!lfo.active || h.y - cy < 0 || h.y > b - 34 ? -28 : 28); if (ly < t + 2) ly = h.y + 28; }
+      if (h.id === 'cutoff') ly = h.y + (h.y > b - 28 ? -24 : 24);
+      if (h.id === 'dc') { lx = h.x - w - 18; ly = h.y + (h.y < t + 28 ? 24 : -24); }
+      if (lx + w > W - 6) lx = h.x - w - 22;
       lx = Math.max(lx, 6);
-      ctx.fillStyle = c.ground; ctx.globalAlpha = 0.86; ctx.fillRect(lx - 4, ly - 9, w + 8, 18); ctx.globalAlpha = 1;
-      ctx.fillStyle = c.ink; ctx.textAlign = 'left'; ctx.fillText(label, lx, ly);
+      bar(c.ground, lx - 5, ly - 11, w + 10, 22);
+      ctx.fillStyle = c.ink; ctx.textAlign = 'left'; ctx.fillText(label, snap(lx), snap(ly));
+      drawHandle(h, on, c, dot, bar);
+    }
+  }
+
+  /** A square with an arrow on two sides, which say the way it can be dragged. Hollow, without arrows, if it can't. */
+  function drawHandle(h, on, c, dot, bar) {
+    const half = dot * (on ? 6 : 5);
+    const square = (color, n) => bar(color, h.x - n, h.y - n, n * 2, n * 2);
+    square(c.ground, half + dot * 2);
+    if (h.locked) { square(c.dim, half); square(c.ground, half - dot * 2); return; }
+    if (on) square(c.ink, half + dot);
+    square(c.accent, half);
+    const gap = half + dot * (on ? 2 : 1);
+    for (const side of [-1, 1]) {
+      for (let row = 0; row < 3; row++) {
+        const out = side * (gap + dot * (row + 0.5)) - dot / 2, wide = dot * (6 - 2 * row);
+        if (h.axis === 'y') { bar(c.ground, h.x - wide / 2 - dot, h.y + out, wide + dot * 2, dot); bar(c.accent, h.x - wide / 2, h.y + out, wide, dot); }
+        else { bar(c.ground, h.x + out, h.y - wide / 2 - dot, dot, wide + dot * 2); bar(c.accent, h.x + out, h.y - wide / 2, dot, wide); }
+      }
     }
   }
 

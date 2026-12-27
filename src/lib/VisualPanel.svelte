@@ -69,7 +69,7 @@
     overflow: auto;
     overscroll-behavior: contain;
     scroll-padding-top: 48px; /* the bar at the top */
-    background: var(--ui-panel);
+    background: var(--ui-bg);
   }
 
   .kind {

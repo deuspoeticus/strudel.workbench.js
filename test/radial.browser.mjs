@@ -6,7 +6,7 @@ import { code, errors, finish, page, setCode, shot, wait } from './app-page.mjs'
 
 page.setDefaultTimeout(8000);
 const canvas = page.locator('.radial canvas');
-const said = () => page.locator('.radial header p').textContent();
+const said = () => page.locator('.radial p').textContent();
 const status = page.locator('header [role=status]');
 /** The text right after the cursor. */
 const after = (length) =>
@@ -15,7 +15,7 @@ const after = (length) =>
     const { head } = state.selection.main;
     return state.sliceDoc(head, head + n);
   }, length);
-const ready = () => page.waitForFunction(() => /One turn/.test(document.querySelector('.radial header p').textContent));
+const ready = () => page.waitForFunction(() => /One turn/.test(document.querySelector('.radial p').textContent));
 
 /** Moves the mouse from the edge to the middle, at a part of the turn, until the text matches. */
 async function find(part, pattern) {

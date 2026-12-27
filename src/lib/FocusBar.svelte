@@ -9,10 +9,10 @@
     if (!at) return [];
     return [focus.trackTitle((at.fn ?? at.track).from), at.fn?.name, at.value?.text].filter(Boolean);
   });
-  const group = $derived(focus.group && `${focus.group.titles.join(' + ')}, ${focus.group.calls.length} controls`);
+  const group = $derived(focus.group && `${focus.group.titles.join(' + ')} ×${focus.group.calls.length}`);
 </script>
 
-<div class="bar">
+<div class="frame"><div class="bar">
   {#if compact.current}
     <div class="kinds" role="group" aria-label="Show">
       <button aria-pressed={show === 'filters'} onclick={() => (show = 'filters')}>Filters</button>
@@ -21,60 +21,91 @@
   {/if}
   <span class="label">Cursor</span>
   <span class="path">{parts.length ? parts.join(' › ') : 'not on a sound'}</span>
-  {#if group}<span class="group" title="These controls work together. They are outlined in the code.">{group}</span>{/if}
-  <button onclick={onadd} title="N, when the keyboard is in a tile">Add tile</button>
-</div>
+  {#if group}<span class="group" title="{focus.group.calls.length} controls work together. They are outlined in the code.">{group}</span>{/if}
+  <button class="add" onclick={onadd} title="N, when the keyboard is in a tile">Add tile</button>
+</div></div>
 
 <style>
   /* Stays in view when the tiles below it scroll. */
-  .bar {
+  .frame {
     position: sticky;
     top: 0;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--ui-line);
-    background: var(--ui-panel);
+    flex: none;
+    container-type: inline-size;
   }
 
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 1ch;
+    padding: 6px 12px;
+    border-bottom: var(--px) solid var(--ui-line);
+    background: var(--ui-bg);
+  }
+
+  /* The colour that the cursor's function has in the code */
   .label {
-    color: var(--ui-muted);
+    padding: 0 0.5ch;
+    background: var(--ui-focus);
+    color: var(--ui-bg);
   }
 
   .path {
-    flex: 1;
-    min-width: 12ch;
+    flex: 1 0 auto;
+    max-width: 24ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .group {
-    padding: 0 6px;
-    border-radius: 2px;
-    outline: 1px solid var(--ui-accent); /* the same as in the code */
+    margin: 0 2px 0 auto;
+    padding: 0 0.5ch;
+    outline: var(--px) solid var(--ui-focus); /* the same as in the code */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  button {
-    padding: 4px 8px;
-    font: inherit;
-    white-space: nowrap;
+  .add {
+    margin-left: auto;
+  }
+
+  .group + .add {
+    margin-left: 0;
   }
 
   .kinds {
     display: flex;
-    gap: 4px;
   }
 
-  [aria-pressed='true'] {
-    border-color: var(--ui-accent);
-    background: var(--ui-wash);
-    color: var(--ui-text);
+  .kinds button + button {
+    margin-left: calc(-1 * var(--px));
+  }
+
+  /* Less room: first the word goes and leaves its colour, then the group, which the code shows too */
+  @container (max-width: 680px) {
+    .label {
+      width: 12px;
+      height: 24px;
+      overflow: hidden;
+      color: transparent;
+    }
+  }
+
+  @container (max-width: 520px) {
+    .group {
+      display: none;
+    }
+
+    .path {
+      flex-shrink: 1;
+    }
+
+    .group + .add {
+      margin-left: auto;
+    }
   }
 
   @media (max-width: 540px), (max-height: 500px) {
@@ -82,14 +113,15 @@
       padding: 4px 8px;
     }
 
-    .path {
-      min-width: 0;
-    }
-
-    /* The group is outlined in the code as well. */
+    /* No room for these. The code marks both, and each tile says its track. */
     .label,
+    .path,
     .group {
       display: none;
+    }
+
+    .group + .add {
+      margin-left: auto;
     }
   }
 </style>

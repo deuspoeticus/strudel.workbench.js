@@ -28,23 +28,24 @@ export const setCode = (text, cursor = 0) =>
 export const wait = (ms) => page.waitForTimeout(ms);
 export const shot = async (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 
-/** Orange handles, found by their colour: [x, y] from the left top of the page. */
+/** The handles, found by their colour, which is that of the cursor or of a pin: [x, y] from the left top of the page. */
 export async function handle(nth, axis = 'y') {
   const spots = await lens.evaluate((c) => {
     const { width, height } = c;
     const { data } = c.getContext('2d').getImageData(0, 0, width, height);
     const seen = new Uint8Array(width * height);
-    const orange = (i) => data[i * 4] > 240 && data[i * 4 + 1] > 90 && data[i * 4 + 1] < 125 && data[i * 4 + 2] < 60;
+    const is = (i, ...color) => color.every((part, n) => Math.abs(data[i * 4 + n] - part) < 8);
+    const marked = (i) => is(i, 255, 216, 0) || is(i, 0, 224, 255);
     const found = [];
     for (let i = 0; i < seen.length; i++) {
-      if (seen[i] || !orange(i)) continue;
+      if (seen[i] || !marked(i)) continue;
       const todo = [i];
       seen[i] = 1;
       let n = 0, x = 0, y = 0;
       while (todo.length) {
         const j = todo.pop();
         n++; x += j % width; y += Math.floor(j / width);
-        for (const k of [j - 1, j + 1, j - width, j + width]) if (k >= 0 && k < seen.length && !seen[k] && orange(k)) { seen[k] = 1; todo.push(k); }
+        for (const k of [j - 1, j + 1, j - width, j + width]) if (k >= 0 && k < seen.length && !seen[k] && marked(k)) { seen[k] = 1; todo.push(k); }
       }
       if (n > 200) found.push([x / n / devicePixelRatio, y / n / devicePixelRatio]);
     }

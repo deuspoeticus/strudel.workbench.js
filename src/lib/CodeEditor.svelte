@@ -22,8 +22,8 @@
     return () => editor.destroy();
   });
 
-  // Under 16px, Safari on iPhone zooms in when the keyboard opens.
-  $effect(() => editor?.setLook({ fontSize: compact.current ? 16 : 18, wrap: stacked.current }));
+  // Under 16px, Safari on iPhone zooms in when the keyboard opens. For these sizes, see app.css.
+  $effect(() => editor?.setLook({ fontSize: compact.current ? 16.5 : 22, wrap: stacked.current }));
 </script>
 
 <div class="editor" data-tile bind:this={root}></div>
@@ -32,6 +32,7 @@
   .editor {
     height: 100%;
     overflow: hidden;
+    --foreground: var(--ui-text); /* Strudel's outline around what is playing */
   }
 
   .editor :global(.cm-editor) {

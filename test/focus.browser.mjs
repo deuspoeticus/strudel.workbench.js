@@ -31,7 +31,7 @@ const group = () => page.locator('.cm-focused-group').allTextContents();
 assert.deepEqual(await group(), [], 'a lone filter has no group');
 await moveTo('6)');
 assert.deepEqual(await group(), ['lpf(600)', 'lpq(6)', 'lpsync(1)', 'lpdepth(2)', 'lpshape("sine")']);
-assert.equal(await page.locator('.bar .group').textContent(), 'Low-pass filter, 5 controls');
+assert.equal(await page.locator('.bar .group').textContent(), 'Low-pass filter ×5');
 await shot('group');
 await moveTo('.4');
 assert.deepEqual(await group(), ['attack(.2)', 'release(.4)'], 'not the gain, nor the other track');
@@ -52,7 +52,10 @@ assert.equal(await code(), two);
 await moveTo('$: note("<[c4');
 await page.keyboard.press('Shift+F6'); // tile 1 -> rings
 assert.equal(await page.evaluate(() => document.activeElement.closest('[data-tile]').dataset.tile), 'radial');
+const keys = page.locator('footer');
+assert.match(await keys.textContent(), /track.*note/);
 await page.keyboard.press('F6');
+assert.match(await keys.textContent(), /handle.*close/, 'the bottom line follows the keyboard');
 await page.keyboard.press('F6'); // tile 1 -> tile 2
 await page.keyboard.press('F6'); // tile 2 -> code
 assert.ok(await page.evaluate(() => document.activeElement.classList.contains('cm-content')), 'F6 goes round to the code');
